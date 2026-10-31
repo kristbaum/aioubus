@@ -60,6 +60,10 @@ session handling. It is documented in
   only in upstream source, add it under `fixtures/derived/` with the source
   cited, keep the model permissive (`raw` field), and record it in the
   README's *Verification* table.
+- No presence state: no last-seen tracking, grace periods or `consider_home`
+  in the library, and don't suggest them for the HA integrations either.
+  The router owns that (`max_inactivity`); see the README's *Presence and
+  grace periods* section.
 - Normalize MACs once, at the library boundary: lowercase, colon-separated.
 - Never let `aiohttp`, `json`, `KeyError` or `TypeError` escape. Map them to
   a `UbusError` subclass and keep the original as `__cause__`.

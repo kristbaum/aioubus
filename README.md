@@ -426,6 +426,42 @@ With this ACL, calls outside it raise `UbusPermissionError`. `file.read` of
 another path returns status 6 and is not retried; a procedure missing from
 `ubus` returns `-32002` and costs one re-login before the error is raised.
 
+## Presence and grace periods (`consider_home`)
+
+aioubus does not track presence over time: it has no last-seen state, no
+grace period and no `consider_home` equivalent. This is deliberate.
+
+- **Why not here.** A grace period is a presence calculation. This library
+  only parses the protocol, so it keeps no state between calls. Home
+  Assistant maintainers also rejected the same logic inside the `luci`
+  integration's coordinator: integrations should report the router's state,
+  not compute their own. Moving that code into the library would only hide
+  it, and the state would still be lost whenever Home Assistant restarts.
+- **Where it belongs: the router.** hostapd already applies a grace period.
+  A station stays in `get_clients` until it has been inactive for
+  `ap_max_inactivity` seconds (300 by default) and then fails hostapd's
+  probe. On OpenWrt this is set per SSID with the `wifi-iface` option
+  `max_inactivity` in `/etc/config/wireless`:
+
+  ```sh
+  uci set wireless.default_radio0.max_inactivity='600'
+  uci commit wireless && wifi reload
+  ```
+
+  `disassoc_low_ack` (on by default) disconnects stations that stop
+  acknowledging frames. Turning it off (`option disassoc_low_ack '0'`) can
+  reduce flapping for phones in power-save mode. Neither option helps when a
+  device turns off its Wi-Fi itself.
+- **Possible future addition.** `iwinfo assoclist` (rpcd's `iwinfo` object,
+  installed with LuCI) reports per-station inactivity in milliseconds, which
+  hostapd's `get_clients` does not. A typed wrapper for it would be in
+  scope: it is raw device data, and it lets a caller show the value without
+  computing presence. It is not implemented, and its payload has not been
+  captured yet.
+
+`get_host_hints()` is no substitute: it includes stale entries and never
+says whether a host is online (see its section above).
+
 ## Protocol notes
 
 Taken from the sources and from captured traffic (see *Verification* below):
