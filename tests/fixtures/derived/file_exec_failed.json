@@ -1,0 +1,5 @@
+{
+  "source": "derived from openwrt/rpcd file.c (non-zero exit code, stderr captured); message as printed by arp-scan for a missing interface",
+  "derived": true,
+  "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":[0,{\"code\":1,\"stderr\":\"pcap_open_live: br-nope: No such device exists\\n(SIOCGIFHWADDR: No such device)\\n\"}]}"
+}

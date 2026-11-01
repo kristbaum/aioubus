@@ -21,8 +21,9 @@ and `yarl`.
   only, so anything built on it (e.g. `openwrt-luci-rpc`) has about one
   release left.
 - **The existing ubus library is synchronous.**
-- **What this adds:** `luci-rpc getHostHints` (all known hosts, wired and
-  wireless), HTTPS with certificate verification, native async, and
+- **What this adds:** presence detection for wired and Wi-Fi clients from
+  fresh router observations (`get_presence()`), `luci-rpc getHostHints`
+  for names, HTTPS with certificate verification, native async, and
   automatic recovery from expired sessions.
 
 ## Quick start
@@ -64,6 +65,10 @@ client = UbusClient("192.168.1.1", "root", "password")
 | `uci_get_*` | `uci` | `rpcd` | yes |
 | `get_system_board` | `system` | `procd` | always |
 | `get_hostapd_clients`, `list_hostapd_interfaces` | `hostapd.<iface>` | `hostapd`/`wpad` (ubus support is built in) | on devices with Wi-Fi |
+| `get_iwinfo_assoclist` | `iwinfo` | `rpcd-mod-iwinfo` | yes (dependency of `luci-base`) |
+| `file_exec`, `get_ipv4_neighbors` | `file` | `rpcd-mod-file` (`/sbin/ip` is busybox) | yes |
+| `arp_scan` | `file` | `rpcd-mod-file` + **`arp-scan`** (`apk add arp-scan`, official feed, about 216 KiB with `libpcap1`) | no |
+| `get_presence` | all of the above | LuCI plus `arp-scan` for wired clients | `arp-scan` no |
 | `get_odhcpd_ipv4_leases` | `dhcp` | full `odhcpd` (**not** `odhcpd-ipv6only`, the default on 25.12) serving DHCPv4 | no |
 
 Note that the procedures from `rpcd-mod-luci` live on the **`luci-rpc`**
@@ -184,8 +189,111 @@ for mac, host in hints.items():
 if no source supplied a hostname). The hints say nothing about whether a host
 is wired or wireless, or online right now: a static lease for a device that
 is switched off appears with empty address lists, and the router's own
-interfaces are included. Combine with `get_hostapd_clients()` for association
-state.
+interfaces are included. Use them for names only, never for presence; see
+`get_presence()`.
+
+### `get_presence()` — who is present right now
+
+Asks the router, during this one call, which clients it can see. A client is
+**present** if any of these holds:
+
+- it is associated and `authorized` on one of the router's own AP interfaces
+  (`iwinfo assoclist`; `hostapd get_clients` where iwinfo is denied or
+  missing),
+- it replied to this call's ARP scan (`arp-scan`), or
+- the kernel's neighbour table has it as `REACHABLE` on a LAN device.
+
+```python
+presence = await client.get_presence()
+for mac, present in presence.clients.items():
+    print(mac, present.ip_address, sorted(present.sources), present.interface)
+print(presence.wifi_available, presence.arp_scan_available)
+```
+
+`Presence`: `clients` (`PresentClient` keyed by MAC), `wifi_available` (at
+least one AP interface could be read) and `arp_scan_available` (`arp-scan`
+is installed and the ACL allows it). `PresentClient`: `mac`, `ip_address`
+(IPv4, if known), `sources` (a subset of `{"wifi", "arp", "neighbor"}`) and
+`interface` (the AP interface for Wi-Fi clients, the LAN device otherwise).
+
+The ARP targets are the IPv4 addresses that host hints, DHCPv4 leases and
+the neighbour table associate with a MAC, grouped by the LAN subnet that
+contains them. The router's own addresses and clients already seen on Wi-Fi
+are left out, and whole subnets are never scanned. LAN devices are those
+that are up, have an IPv4 subnet and are not WAN (`list_lan_interfaces()`).
+
+Nothing is remembered between calls; see *Presence and grace periods*
+below. Missing optional sources are not errors: without radios
+`wifi_available` is `False`; without `arp-scan`, `arp_scan_available` is
+`False` and Wi-Fi and neighbour results are still returned. Only
+authentication and connection errors (`UbusAuthenticationError`,
+`UbusConnectionError`) are raised.
+
+On a router running LuCI, `get_presence()` makes about ten requests: the
+discovery calls run concurrently, then one `iwinfo assoclist` per AP and
+one `arp-scan` per LAN device (up to 256 targets each; a scan of 74 targets
+took 1.6 s on an ath79 router). With the default ACL, root needs only
+`apk add arp-scan`. For other accounts, see the ACL section.
+
+### `get_iwinfo_assoclist(device)` and `list_wifi_ap_interfaces()`
+
+`iwinfo assoclist` for one wireless interface. Unlike `hostapd get_clients`,
+root's default ACL allows it, and it reports per-station inactivity.
+`list_wifi_ap_interfaces()` returns the AP interfaces of enabled radios that
+are up (from `getWirelessDevices`), or `()` on a device without wireless.
+
+```python
+for iface in await client.list_wifi_ap_interfaces():  # e.g. ('phy0-ap0',)
+    for station in await client.get_iwinfo_assoclist(iface):
+        print(station.mac, station.authorized, station.inactive_ms, station.signal)
+```
+
+`WifiStation`: `mac`, `authorized`, `authenticated`, `inactive_ms`,
+`connected_time` (s), `signal`, `signal_avg`, `noise` (dBm),
+`rx_bytes`/`tx_bytes`, `rx_packets`/`tx_packets`, `rx_rate`/`tx_rate`
+(kbit/s), and the untouched entry in `raw` (`thr`, MCS, `mesh *`, …).
+
+### `arp_scan(interface, targets, *, retry=2)`
+
+Runs `/usr/bin/arp-scan -I <interface> -q -x --retry=<retry> <ip>…` through
+`file exec` and returns `{mac: ip}` for the hosts that replied. Targets must
+be IPv4 literals and the interface a valid device name (`ValueError`
+otherwise); they are sent in chunks of 256.
+
+```python
+replies = await client.arp_scan("br-lan", ["192.168.1.20", "192.168.1.21"])
+```
+
+Needs `apk add arp-scan`. If it is not installed,
+`UbusArpScanUnavailableError` (a `UbusNotFoundError`) is raised; if the ACL
+does not allow it, `UbusPermissionError`; if arp-scan exits with an error,
+`UbusCallError` with the first line of its stderr.
+
+### `get_ipv4_neighbors()` and `list_lan_interfaces()`
+
+`get_ipv4_neighbors()` runs exactly `/sbin/ip -4 neigh show` (the form that
+root's ACL allows; busybox `ip` has no JSON output) and parses it into
+`Neighbor` (`ip_address`, `device`, `mac`, `state`, `reachable`).
+
+`list_lan_interfaces()` returns `LanInterface` (`device`, `addresses` as
+`ipaddress.IPv4Interface`) for devices that are up, have an IPv4 subnet
+(/30 or larger) and are not WAN. WAN devices come from the UCI `network`
+interfaces `wan`, `wan6` and those in the firewall zone `wan`; if the
+`network` config cannot be read, from `board.json`. Bridges and VLAN
+devices (`br-lan`, `br-guest`, `eth0.10`) work.
+
+```python
+for n in await client.get_ipv4_neighbors():
+    print(n.ip_address, n.device, n.mac, n.state)
+for lan in await client.list_lan_interfaces():
+    print(lan.device, [str(a) for a in lan.addresses])  # br-lan ['192.168.1.1/24']
+```
+
+### `file_exec(command, params=())`
+
+`file exec`. Returns `ExecResult` (`code`, `stdout`, `stderr`); a non-zero
+exit code is returned, not raised. A command that is not installed raises
+`UbusNotFoundError`, one the ACL does not allow `UbusPermissionError`.
 
 ### `get_dhcp_leases(family=0)` — active DHCP leases
 
@@ -293,6 +401,10 @@ Reads and parses dnsmasq's lease file. Without `path`, it uses the
 (falling back to `/tmp/dhcp.leases`). `parse_dnsmasq_leases(text)` is
 available separately.
 
+The other parsers are exported too, for tests that feed captured payloads:
+`parse_host_hints`, `parse_dhcp_leases`, `parse_odhcpd_leases`,
+`parse_iwinfo_assoclist`, `parse_ip_neighbors` and `parse_arp_scan`.
+
 ```python
 for lease in await client.get_dnsmasq_leases():
     print(lease.mac, lease.ip_address, lease.hostname, lease.expires_at)
@@ -362,7 +474,8 @@ UbusError                          base; .status (ubus status) and .rpc_code (JS
     ├── UbusInvalidArgumentError   INVALID_COMMAND (1), INVALID_ARGUMENT (2), -32602
     ├── UbusNotFoundError          NOT_FOUND (4)
     │   ├── UbusObjectNotFoundError   -32000 (object does not exist)
-    │   └── UbusMethodNotFoundError   METHOD_NOT_FOUND (3)
+    │   ├── UbusMethodNotFoundError   METHOD_NOT_FOUND (3)
+    │   └── UbusArpScanUnavailableError   arp-scan is not installed
     ├── UbusNoDataError            NO_DATA (5)
     └── UbusNotSupportedError      NOT_SUPPORTED (8)
 ```
@@ -371,10 +484,31 @@ No `aiohttp` or `json` exception escapes unwrapped (the original is kept as
 `__cause__`), and a malformed or truncated payload raises
 `UbusResponseError` rather than `TypeError` or `KeyError`.
 
-## Minimal ACL for a non-root account
+## ACLs: root and a non-root account
+
+**Root is not unrestricted.** rpcd's root login grants every installed ACL
+*group* (on a stock image, LuCI's), not every procedure. Measured on OpenWrt
+25.12.6 as root with only LuCI's groups:
+
+| Call | Root, default ACL |
+|---|---|
+| `luci-rpc` (`getHostHints`, `getDHCPLeases`, `getNetworkDevices`, `getWirelessDevices`, `getBoardJSON`), `system board`, `uci get dhcp`/`wireless` | allowed |
+| `iwinfo assoclist` | allowed |
+| `file exec /sbin/ip -4 neigh show` (exactly this command line) | allowed |
+| `file exec /usr/bin/arp-scan` (any arguments) | allowed; needs `apk add arp-scan` |
+| `hostapd.* get_clients` | **denied** (`-32002`) |
+| `file read /tmp/dhcp.leases` (`get_dnsmasq_leases`) | **denied** (status 6) |
+
+So `get_presence()` works as root out of the box (plus `arp-scan`), while
+`get_hostapd_clients()` and `get_dnsmasq_leases()` need a custom ACL even for
+root, such as the one below added to root's groups.
+
+### Minimal ACL for a non-root account
 
 Home Assistant does not need root. This was tested on OpenWrt 25.12.5 and
-24.10.8. Create `/usr/share/rpcd/acl.d/aioubus.json`:
+24.10.8; the `iwinfo`, `file exec` and `firewall` entries were added for
+`get_presence()` in 0.5.0 and have not been tested with a restricted account
+yet. Create `/usr/share/rpcd/acl.d/aioubus.json`:
 
 ```json
 {
@@ -383,15 +517,18 @@ Home Assistant does not need root. This was tested on OpenWrt 25.12.5 and
 		"read": {
 			"ubus": {
 				"luci-rpc": [ "getHostHints", "getDHCPLeases", "getWirelessDevices", "getNetworkDevices", "getBoardJSON" ],
+				"iwinfo": [ "assoclist" ],
 				"hostapd.*": [ "get_clients" ],
 				"dhcp": [ "ipv4leases" ],
 				"system": [ "board" ],
 				"uci": [ "get" ],
-				"file": [ "read" ]
+				"file": [ "read", "exec" ]
 			},
-			"uci": [ "dhcp", "wireless" ],
+			"uci": [ "dhcp", "wireless", "firewall" ],
 			"file": {
-				"/tmp/dhcp.leases": [ "read" ]
+				"/tmp/dhcp.leases": [ "read" ],
+				"/usr/bin/arp-scan": [ "exec" ],
+				"/sbin/ip -4 neigh show": [ "exec" ]
 			}
 		}
 	}
@@ -417,22 +554,32 @@ How the ACL works:
 - `ubus` grants the procedures; uhttpd checks it before every call. Remove
   the ones you do not use.
 - `uci` grants read access to those config files for `uci get`.
-- `file` grants paths for `file read`. If you change dnsmasq's `leasefile`,
-  grant that path instead.
+- `file` grants paths for `file read` and commands for `file exec`. If you
+  change dnsmasq's `leasefile`, grant that path instead. rpcd matches an
+  `exec` entry against the **whole command line**: an entry with arguments
+  (`/sbin/ip -4 neigh show`) allows exactly that command line, and an entry
+  without arguments (`/usr/bin/arp-scan`) allows any arguments.
+- `uci` `network` is deliberately missing: that config can contain PPPoE
+  credentials. Without it, `list_lan_interfaces()` takes the WAN device from
+  `board.json`; add `network` if your WAN is not described there (e.g. a
+  `wwan` uplink).
 - Login itself is allowed by rpcd's built-in `unauthenticated` ACL
   (`session.login`); keep it.
 
 With this ACL, calls outside it raise `UbusPermissionError`. `file.read` of
 another path returns status 6 and is not retried; a procedure missing from
 `ubus` returns `-32002` and costs one re-login before the error is raised.
+For `get_presence()` that means: grant `iwinfo assoclist` (or `hostapd.*
+get_clients`), or every call pays for a re-login per AP interface.
 
 ## Presence and grace periods (`consider_home`)
 
+`get_presence()` reports only what the router observes during that call.
 aioubus does not track presence over time: it has no last-seen state, no
 grace period and no `consider_home` equivalent. This is deliberate.
 
-- **Why not here.** A grace period is a presence calculation. This library
-  only parses the protocol, so it keeps no state between calls. Home
+- **Why not here.** A grace period is a presence calculation over time.
+  This library keeps no state between calls. Home
   Assistant maintainers also rejected the same logic inside the `luci`
   integration's coordinator: integrations should report the router's state,
   not compute their own. Moving that code into the library would only hide
@@ -452,12 +599,15 @@ grace period and no `consider_home` equivalent. This is deliberate.
   acknowledging frames. Turning it off (`option disassoc_low_ack '0'`) can
   reduce flapping for phones in power-save mode. Neither option helps when a
   device turns off its Wi-Fi itself.
-- **Possible future addition.** `iwinfo assoclist` (rpcd's `iwinfo` object,
-  installed with LuCI) reports per-station inactivity in milliseconds, which
-  hostapd's `get_clients` does not. A typed wrapper for it would be in
-  scope: it is raw device data, and it lets a caller show the value without
-  computing presence. It is not implemented, and its payload has not been
-  captured yet.
+- **For wired clients, the kernel is the debounce.** A client that misses
+  one ARP scan usually stays `REACHABLE` in the router's neighbour table for
+  a while, so "ARP reply **or** `REACHABLE`" rides over single lost replies.
+  In a field test (sleeping phone behind another AP, 50 polls 30 s apart)
+  an ARP reply alone missed 3 of 33 polls while the phone was home; the
+  combined rule was right in 50 of 50, noticed leaving 30–60 s later and
+  arrival on the next poll.
+- `iwinfo assoclist` reports per-station inactivity (`WifiStation.inactive_ms`)
+  for display; `get_presence()` does not use it.
 
 `get_host_hints()` is no substitute: it includes stale entries and never
 says whether a host is online (see its section above).
@@ -489,6 +639,10 @@ Taken from the sources and from captured traffic (see *Verification* below):
 | `dhcp ipv4leases` | Captured from 25.12.5 running full odhcpd with real DHCP clients |
 | The minimal ACL above | Tested live with a restricted account on 25.12.5 and 24.10.8 |
 | `hostapd.* get_clients` (2.4 GHz AP, associated stations), `getWirelessDevices` with AP and station interfaces | Captured from 25.12.5 in the QEMU lab (`real_test/`), where the radios are virtual (`mac80211_hwsim`) and five stations really associate with hostapd, and exercised live by `tests/test_live.py`. Signal and rates there come from the simulator, not from a real driver. |
+| `iwinfo assoclist` | Field names checked against a response from a real radio on OpenWrt 25.12.6 (ath79), whose raw body was not kept; the fixture is derived from rpcd's `iwinfo.c` with synthetic values |
+| `file exec` (`ip -4 neigh show`, `arp-scan`), status 4 when arp-scan is missing, status 6 for a command line outside the ACL, root's default ACL (table above) | Output formats, statuses and ACL behaviour observed on OpenWrt 25.12.6 with arp-scan 1.10.0 (2026-11-01); fixtures derived from rpcd's `file.c` with synthetic addresses, raw bodies not kept |
+| `get_presence()` rule | Field test on OpenWrt 25.12.6 (see *Presence and grace periods*); unit tests against the fixtures above. Not yet run in the QEMU lab |
+| `uci get network`/`firewall` shapes, `firewall` access for root | Shape as for other `uci get` captures; root's access to `firewall` not tested |
 | `hostapd.*` for wired 802.1X, 5 GHz, unauthorized stations, MFP | From source only (`hostapd/src/src/ap/ubus.c` in openwrt/openwrt, `luci.c` in openwrt/luci). The models keep the untouched payload in `raw`. |
 | Infinite leases (`expires: false`, `valid: -1`), DHCPv6 leases, odhcpd's pre-2024 field names | From source only |
 | Array-wrapped `list` results | From unreleased nginx-ubus-module HEAD only. OpenWrt ships revision `b2d7260`, which was captured and matches uhttpd. |

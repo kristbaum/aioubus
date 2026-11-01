@@ -1,0 +1,5 @@
+{
+  "source": "derived: arp-scan 1.10.0 '-q -x' output format (<ip>TAB<mac>, one line per reply) as measured on OpenWrt 25.12.6 (2026-11-01), with a duplicate reply; rpcd file.c returns code/stdout/stderr. Addresses match the 25.12.5 fixtures.",
+  "derived": true,
+  "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":[0,{\"code\":0,\"stdout\":\"192.168.77.240\\tb8:27:eb:12:ab:cd\\n192.168.77.133\\t02:42:c0:a8:4d:12\\n192.168.77.240\\tb8:27:eb:12:ab:cd\\t(DUP: 2)\\n\"}]}"
+}

@@ -1,0 +1,5 @@
+{
+  "source": "derived: 'uci get {config: network, type: interface}' in the shape of the captured uci fixtures; OpenWrt 25.12 default network config for the 25.12.5 Docker capture (lan on br-lan, wan/wan6 on eth1)",
+  "derived": true,
+  "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":[0,{\"values\":{\"loopback\":{\".anonymous\":false,\".type\":\"interface\",\".name\":\"loopback\",\".index\":0,\"device\":\"lo\",\"proto\":\"static\",\"ipaddr\":\"127.0.0.1\",\"netmask\":\"255.0.0.0\"},\"lan\":{\".anonymous\":false,\".type\":\"interface\",\".name\":\"lan\",\".index\":3,\"device\":\"br-lan\",\"proto\":\"static\",\"ipaddr\":\"192.168.77.1\",\"netmask\":\"255.255.255.0\"},\"wan\":{\".anonymous\":false,\".type\":\"interface\",\".name\":\"wan\",\".index\":4,\"device\":\"eth1\",\"proto\":\"dhcp\"},\"wan6\":{\".anonymous\":false,\".type\":\"interface\",\".name\":\"wan6\",\".index\":5,\"device\":\"eth1\",\"proto\":\"dhcpv6\"}}}]}"
+}

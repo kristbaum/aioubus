@@ -5,10 +5,13 @@
     [AIOUBUS_LIVE_USERNAME=root] \\
     [AIOUBUS_LIVE_ACL_USER=hass AIOUBUS_LIVE_ACL_PASSWORD=...] \\
     [AIOUBUS_LIVE_EXPECT_WIRED=mac=name,... AIOUBUS_LIVE_EXPECT_WIFI=mac=name,...] \\
+    [AIOUBUS_LIVE_EXPECT_ARP_SCAN=1] \\
     pytest -m live
 
 The ``EXPECT`` variables list hosts that must be visible on the router; the
 QEMU lab in ``real_test/`` sets them from its fake devices (``lab.sh test``).
+``AIOUBUS_LIVE_EXPECT_ARP_SCAN`` asserts that ``arp-scan`` is installed and
+that the expected hosts are present according to :meth:`get_presence`.
 
 HTTPS URLs are tested with certificate verification disabled.
 """
@@ -23,6 +26,7 @@ from yarl import URL
 
 from aioubus import (
     HostapdClient,
+    UbusCallError,
     UbusClient,
     UbusNotFoundError,
     UbusPermissionError,
@@ -39,6 +43,7 @@ def expected_hosts(var: str) -> dict[str, str]:
 
 EXPECT_WIRED = expected_hosts("AIOUBUS_LIVE_EXPECT_WIRED")
 EXPECT_WIFI = expected_hosts("AIOUBUS_LIVE_EXPECT_WIFI")
+EXPECT_ARP_SCAN = bool(os.environ.get("AIOUBUS_LIVE_EXPECT_ARP_SCAN"))
 
 pytestmark = [
     pytest.mark.live,
@@ -172,6 +177,44 @@ async def test_live_wifi_stations_associated(live: UbusClient) -> None:
     assert radios
 
 
+async def test_live_wifi_and_neighbors(live: UbusClient) -> None:
+    for iface in await live.list_wifi_ap_interfaces():
+        stations = await live.get_iwinfo_assoclist(iface)
+        assert all(s.mac == s.mac.lower() for s in stations)
+        if EXPECT_WIFI:
+            assert EXPECT_WIFI.keys() <= {s.mac for s in stations if s.authorized}
+    neighbors = await live.get_ipv4_neighbors()
+    assert all(n.mac is None or n.mac == n.mac.lower() for n in neighbors)
+    assert await live.list_lan_interfaces()
+
+
+async def test_live_presence(live: UbusClient) -> None:
+    result = await live.get_presence()
+    assert all(mac == client.mac for mac, client in result.clients.items())
+    assert all(client.sources for client in result.clients.values())
+    if EXPECT_WIFI:
+        assert result.wifi_available
+        for mac in EXPECT_WIFI:
+            assert "wifi" in result.clients[mac].sources, mac
+    if EXPECT_ARP_SCAN:
+        assert result.arp_scan_available
+        for mac in EXPECT_WIRED:
+            assert {"arp", "neighbor"} & result.clients[mac].sources, mac
+
+
+@pytest.mark.skipif(not EXPECT_ARP_SCAN, reason="AIOUBUS_LIVE_EXPECT_ARP_SCAN not set")
+async def test_live_arp_scan(live: UbusClient) -> None:
+    (lan, *_) = await live.list_lan_interfaces()
+    own = str(lan.addresses[0].ip)
+    hints = await live.get_host_hints()
+    targets = [ip for hint in hints.values() for ip in hint.ipv4_addresses if ip != own]
+    replies = await live.arp_scan(lan.device, targets)
+    if EXPECT_WIRED:
+        assert EXPECT_WIRED.keys() <= replies.keys()
+    with pytest.raises(UbusCallError):
+        await live.arp_scan("nosuchdev0", targets[:1] or [own])
+
+
 @pytest.mark.skipif(not os.environ.get("AIOUBUS_LIVE_ACL_USER"), reason="no ACL user")
 async def test_live_restricted_acl() -> None:
     client = make_client(
@@ -185,3 +228,10 @@ async def test_live_restricted_acl() -> None:
             await client.file_read("/etc/shadow")
         with pytest.raises(UbusPermissionError):
             await client.call("luci", "setLocaltime", localtime=0)
+        # Everything get_presence() uses is in the documented ACL.
+        presence = await client.get_presence()
+        assert presence.arp_scan_available == EXPECT_ARP_SCAN
+        if EXPECT_WIFI:
+            assert presence.wifi_available
+        with pytest.raises(UbusPermissionError):
+            await client.file_exec("/sbin/ip", ["-4", "neigh", "show", "dev", "br-lan"])

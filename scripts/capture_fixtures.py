@@ -5,8 +5,10 @@ Writes one JSON file per scenario to ``OUT_DIR``::
     {"source": ..., "request": ..., "http_status": ..., "body": "<raw body>"}
 
 Session tokens are replaced with sequential placeholders and passwords are
-redacted, so the files are safe to commit. Review ``system_board`` output
-before committing: it contains the device's hostname and model.
+redacted. Review ``system_board`` output before committing: it contains the
+device's hostname and model. ``iwinfo_assoclist_*``, ``file_exec_ip_neigh``
+and the ``luci_*`` host lists contain real MAC and IP addresses and
+hostnames: anonymise them before committing (the repository is public).
 
 Usage::
 
@@ -162,6 +164,23 @@ def main() -> None:
         "method_not_found": ("luci-rpc", "noSuchMethod", {}),
         "object_not_found": ("nosuchobject", "x", {}),
         "invalid_argument": ("luci-rpc", "getDHCPLeases", {"family": 5}),
+        "uci_get_network_interface": ("uci", "get", {"config": "network", "type": "interface"}),
+        "uci_get_firewall_zone": ("uci", "get", {"config": "firewall", "type": "zone"}),
+        "file_exec_ip_neigh": (
+            "file",
+            "exec",
+            {"command": "/sbin/ip", "params": ["-4", "neigh", "show"]},
+        ),
+        "file_exec_denied": (
+            "file",
+            "exec",
+            {"command": "/sbin/ip", "params": ["-4", "neigh", "show", "dev", "br-lan"]},
+        ),
+        "file_exec_arp_scan_version": (
+            "file",
+            "exec",
+            {"command": "/usr/bin/arp-scan", "params": ["--version"]},
+        ),
     }
     for name, (obj, proc, args) in calls.items():
         cap.rpc(name, "call", [root, obj, proc, args])
@@ -172,6 +191,11 @@ def main() -> None:
         if obj.startswith("hostapd."):
             iface = obj.removeprefix("hostapd.")
             cap.rpc(f"hostapd_get_clients_{iface}", "call", [root, obj, "get_clients", {}])
+            cap.rpc(
+                f"iwinfo_assoclist_{iface}",
+                "call",
+                [root, "iwinfo", "assoclist", {"device": iface}],
+            )
     cap.rpc("list_empty_params", "list", [])
     cap.rpc("list_pattern_hostapd", "list", ["hostapd.*"])
     cap.rpc("list_pattern_luci_rpc", "list", ["luci-rpc"])

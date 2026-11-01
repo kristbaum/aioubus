@@ -7,6 +7,9 @@ separated). Models whose upstream schema is open-ended or could not be
 verified against a live device also carry the untouched payload as ``raw``.
 """
 
+import ipaddress
+import itertools
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
@@ -205,6 +208,7 @@ class OdhcpdLease:
 
 
 def parse_odhcpd_leases(payload: object) -> tuple[OdhcpdLease, ...]:
+    """Parse odhcpd's ``dhcp ipv4leases``."""
     devices = as_object(_payload(payload, "ipv4leases").get("device", {}), "ipv4leases.device")
     leases: list[OdhcpdLease] = []
     for interface, device in devices.items():
@@ -647,3 +651,218 @@ def parse_uci_config(payload: object, where: str) -> dict[str, UciSection]:
     ]
     sections.sort(key=lambda s: s.index if s.index is not None else 0)
     return {section.name: section for section in sections}
+
+
+@dataclass(frozen=True, slots=True)
+class WifiStation:
+    """One station from rpcd's ``iwinfo assoclist``.
+
+    Field set derived from ``iwinfo.c`` in openwrt/rpcd. Byte, packet and
+    rate counters come from the driver and may be absent; rates are in
+    kbit/s. Everything else (``thr``, MCS, ``mesh *``, …) is in ``raw``.
+    """
+
+    mac: str
+    authorized: bool
+    authenticated: bool | None = None
+    inactive_ms: int | None = None
+    """Milliseconds since the station was last active."""
+    connected_time: int | None = None
+    """Seconds since the station associated with this BSS."""
+    signal: int | None = None
+    """Signal strength in dBm."""
+    signal_avg: int | None = None
+    noise: int | None = None
+    rx_bytes: int | None = None
+    tx_bytes: int | None = None
+    rx_packets: int | None = None
+    tx_packets: int | None = None
+    rx_rate: int | None = None
+    """Receive rate in kbit/s."""
+    tx_rate: int | None = None
+    """Transmit rate in kbit/s."""
+    raw: Mapping[str, Any] = field(default=_EMPTY, repr=False, compare=False)
+
+    @classmethod
+    def from_json(cls, data: object, where: str) -> Self:
+        obj = as_object(data, where)
+
+        def sub(key: str) -> tuple[int | None, int | None, int | None]:
+            value = obj.get(key)
+            if value is None:
+                return None, None, None
+            sub_obj = as_object(value, f"{where}.{key}")
+            swhere = f"{where}.{key}"
+            return (
+                opt_int(sub_obj, "bytes", swhere),
+                opt_int(sub_obj, "packets", swhere),
+                opt_int(sub_obj, "rate", swhere),
+            )
+
+        rx_bytes, rx_packets, rx_rate = sub("rx")
+        tx_bytes, tx_packets, tx_rate = sub("tx")
+        return cls(
+            mac=parse_mac(obj.get("mac"), where),
+            authorized=opt_bool(obj, "authorized", where) or False,
+            authenticated=opt_bool(obj, "authenticated", where),
+            inactive_ms=opt_int(obj, "inactive", where),
+            connected_time=opt_int(obj, "connected_time", where),
+            signal=opt_int(obj, "signal", where),
+            signal_avg=opt_int(obj, "signal_avg", where),
+            noise=opt_int(obj, "noise", where),
+            rx_bytes=rx_bytes,
+            tx_bytes=tx_bytes,
+            rx_packets=rx_packets,
+            tx_packets=tx_packets,
+            rx_rate=rx_rate,
+            tx_rate=tx_rate,
+            raw=_frozen(obj),
+        )
+
+
+def parse_iwinfo_assoclist(payload: object, device: str) -> tuple[WifiStation, ...]:
+    """Parse ``iwinfo assoclist`` (``{"results": [station, ...]}``)."""
+    where = f"iwinfo.assoclist({device})"
+    results = as_list(_payload(payload, where).get("results", []), f"{where}.results")
+    return tuple(
+        WifiStation.from_json(item, f"{where}.results[{i}]") for i, item in enumerate(results)
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class ExecResult:
+    """Result of rpcd's ``file exec``."""
+
+    code: int
+    """Exit code of the command."""
+    stdout: str
+    stderr: str
+
+    @classmethod
+    def from_json(cls, payload: object, where: str) -> Self:
+        obj = _payload(payload, where)
+        return cls(
+            code=get_int(obj, "code", where),
+            stdout=opt_str(obj, "stdout", where) or "",
+            stderr=opt_str(obj, "stderr", where) or "",
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class Neighbor:
+    """One entry of the kernel's IPv4 neighbour (ARP) table."""
+
+    ip_address: str
+    device: str | None
+    mac: str | None
+    """``None`` for entries without a link-layer address (``FAILED``, ``INCOMPLETE``)."""
+    state: str | None
+    """NUD state as printed by ``ip``: ``REACHABLE``, ``STALE``, ``DELAY``,
+    ``PROBE``, ``FAILED``, ``INCOMPLETE``, ``PERMANENT``, ``NOARP``, …"""
+
+    @property
+    def reachable(self) -> bool:
+        """Whether the kernel confirmed the neighbour recently (``REACHABLE``)."""
+        return self.state == "REACHABLE"
+
+
+_STATE_RE = re.compile(r"[A-Z_]+")
+
+
+def parse_ip_neighbors(text: str) -> tuple[Neighbor, ...]:
+    """Parse the output of ``ip -4 neigh show`` (busybox or iproute2).
+
+    Lines look like ``<ip> dev <dev> lladdr <mac> [router] [used …] <STATE>``.
+    Spacing varies between implementations, so the line is tokenized; lines
+    that do not start with an IPv4 address are skipped.
+    """
+    neighbors: list[Neighbor] = []
+    for line in text.splitlines():
+        tokens = line.split()
+        if not tokens:
+            continue
+        try:
+            ip = str(ipaddress.IPv4Address(tokens[0]))
+        except ValueError:
+            continue
+        device = mac = state = None
+        for key, value in itertools.pairwise(tokens[1:]):
+            if key == "dev":
+                device = value
+            elif key == "lladdr":
+                try:
+                    mac = normalize_mac(value)
+                except ValueError:
+                    mac = None
+        if len(tokens) > 1 and _STATE_RE.fullmatch(tokens[-1]):
+            state = tokens[-1]
+        neighbors.append(Neighbor(ip_address=ip, device=device, mac=mac, state=state))
+    return tuple(neighbors)
+
+
+_ARP_SCAN_LINE_RE = re.compile(
+    r"(\d{1,3}(?:\.\d{1,3}){3})\t([0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5})(?:\s|$)"
+)
+
+
+def parse_arp_scan(text: str) -> dict[str, str]:
+    """Parse ``arp-scan -q -x`` output into ``{mac: ip}``.
+
+    Only ``<ip><TAB><mac>`` lines are used; the first reply per MAC wins, so
+    duplicate replies are ignored.
+    """
+    replies: dict[str, str] = {}
+    for line in text.splitlines():
+        match = _ARP_SCAN_LINE_RE.match(line)
+        if match is None:
+            continue
+        try:
+            ip = str(ipaddress.IPv4Address(match[1]))
+        except ValueError:
+            continue
+        replies.setdefault(normalize_mac(match[2]), ip)
+    return replies
+
+
+@dataclass(frozen=True, slots=True)
+class LanInterface:
+    """A LAN-side network device of the router with its IPv4 subnets."""
+
+    device: str
+    """Kernel device name, e.g. ``br-lan`` or ``eth0.10``."""
+    addresses: tuple[ipaddress.IPv4Interface, ...]
+    """The router's addresses on this device, with prefix length."""
+
+    def contains(self, ip: ipaddress.IPv4Address) -> bool:
+        """Whether ``ip`` is a host address in one of this device's subnets."""
+        return any(
+            ip in iface.network
+            and ip not in {iface.network.network_address, iface.network.broadcast_address}
+            for iface in self.addresses
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class PresentClient:
+    """A client the router observed as present during one :meth:`get_presence` call."""
+
+    mac: str
+    """Normalized lowercase MAC address."""
+    ip_address: str | None
+    """IPv4 address, if known."""
+    sources: frozenset[str]
+    """Subset of ``{"wifi", "arp", "neighbor"}``."""
+    interface: str | None
+    """AP interface for Wi-Fi clients, LAN device otherwise."""
+
+
+@dataclass(frozen=True, slots=True)
+class Presence:
+    """Result of :meth:`UbusClient.get_presence`; derived from one call only."""
+
+    clients: Mapping[str, PresentClient]
+    """Present clients keyed by MAC."""
+    wifi_available: bool
+    """At least one local AP interface could be read."""
+    arp_scan_available: bool
+    """``arp-scan`` is installed and permitted by the ACL."""

@@ -1,0 +1,5 @@
+{
+  "source": "derived from openwrt/rpcd file.c: a command line no file ACL allows returns UBUS_STATUS_PERMISSION_DENIED; observed for '/sbin/ip -4 neigh show dev br-lan' as root on OpenWrt 25.12.6 (2026-11-01)",
+  "derived": true,
+  "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":[6]}"
+}

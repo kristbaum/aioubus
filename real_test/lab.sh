@@ -164,12 +164,12 @@ cmd_provision() {
   log "installing packages and configuring rpcd ACL"
   # The README's minimal ACL, so the restricted-user tests use exactly what is documented.
   local acl
-  acl="$(awk '/^## Minimal ACL/{f=1} f&&/^```json$/{g=1;next} g&&/^```$/{exit} g' "$REPO/README.md")"
+  acl="$(awk '/^#+ Minimal ACL/{f=1} f&&/^```json$/{g=1;next} g&&/^```$/{exit} g' "$REPO/README.md")"
   [[ -n "$acl" ]] || die "could not extract the ACL from README.md"
 
   rssh sh -es <<EOF
 apk update >/dev/null
-apk add kmod-mac80211-hwsim wpad-mbedtls iw >/dev/null
+apk add kmod-mac80211-hwsim wpad-mbedtls iw arp-scan >/dev/null
 f=\$(grep -l '^mac80211_hwsim' /etc/modules.d/* 2>/dev/null | head -n1)
 echo 'mac80211_hwsim radios=8' > "\${f:-/etc/modules.d/50-mac80211-hwsim}"
 
@@ -240,6 +240,7 @@ live_env() { # live_env <scheme>
   echo "AIOUBUS_LIVE_ACL_PASSWORD=$ACL_PASSWORD"
   echo "AIOUBUS_LIVE_EXPECT_WIRED=$("$HERE/fakedevs.sh" expect wired)"
   echo "AIOUBUS_LIVE_EXPECT_WIFI=$("$HERE/fakedevs.sh" expect wifi)"
+  echo "AIOUBUS_LIVE_EXPECT_ARP_SCAN=1"
 }
 
 cmd_test() {

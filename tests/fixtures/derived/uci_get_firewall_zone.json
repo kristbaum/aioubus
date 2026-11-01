@@ -1,0 +1,5 @@
+{
+  "source": "derived: 'uci get {config: firewall, type: zone}' with OpenWrt's default zones, in the shape of the captured uci fixtures; root's access to the firewall config was not tested on a real device",
+  "derived": true,
+  "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":[0,{\"values\":{\"cfg02dc81\":{\".anonymous\":true,\".type\":\"zone\",\".name\":\"cfg02dc81\",\".index\":1,\"name\":\"lan\",\"network\":[\"lan\"],\"input\":\"ACCEPT\",\"output\":\"ACCEPT\",\"forward\":\"ACCEPT\"},\"cfg03dc81\":{\".anonymous\":true,\".type\":\"zone\",\".name\":\"cfg03dc81\",\".index\":2,\"name\":\"wan\",\"network\":[\"wan\",\"wan6\",\"wwan\"],\"input\":\"REJECT\",\"output\":\"ACCEPT\",\"forward\":\"REJECT\",\"masq\":\"1\"}}}]}"
+}

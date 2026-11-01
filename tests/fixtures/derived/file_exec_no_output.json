@@ -1,0 +1,5 @@
+{
+  "source": "derived from openwrt/rpcd file.c: stdout and stderr are omitted when empty",
+  "derived": true,
+  "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":[0,{\"code\":0}]}"
+}

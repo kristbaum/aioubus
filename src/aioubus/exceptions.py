@@ -79,6 +79,10 @@ class UbusMethodNotFoundError(UbusNotFoundError):
     """The ubus object exists but has no such procedure."""
 
 
+class UbusArpScanUnavailableError(UbusNotFoundError):
+    """``/usr/bin/arp-scan`` is not installed on the device (``apk add arp-scan``)."""
+
+
 class UbusNoDataError(UbusCallError):
     """The procedure had no data to return (``NO_DATA``)."""
 

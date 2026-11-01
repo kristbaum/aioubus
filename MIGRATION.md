@@ -23,6 +23,7 @@ away and the coordinator's `_update` becomes `_async_update_data` itself.
 | `ubus.get_uci_config("dhcp", "dnsmasq")` + `ubus.file_read(path)` + parsing | `await client.get_dnsmasq_leases()` | `tuple[DnsmasqLease, ...]` |
 | `ubus.get_dhcp_method("ipv4leases")` + MAC reformatting | `await client.get_odhcpd_ipv4_leases()` | `tuple[OdhcpdLease, ...]` |
 | *(new, optional)* | `await client.get_host_hints()` | `dict[str, HostHint]`: names and IPs of all known hosts; **not** presence |
+| *(new, ≥ 0.5.0)* | `await client.get_presence()` | `Presence`: wired and Wi-Fi clients present during this call |
 
 ## Behaviour changes
 
@@ -253,10 +254,38 @@ table, DHCP leases, `/etc/ethers`, static leases and the router's own
 interfaces, so they include stale entries and never say whether a host is
 online. Keep using `get_hostapd_clients()` to decide `is_connected`.
 
+## Later: `get_presence()` for wired and Wi-Fi clients (aioubus ≥ 0.5.0)
+
+`get_presence()` replaces the hostapd scan and works on routers without
+radios. It combines, per call, `iwinfo assoclist` (with `hostapd get_clients`
+as fallback), an `arp-scan` of the known LAN addresses and the kernel's
+`REACHABLE` neighbours. The library keeps no state between calls, so the
+integration needs none either: no `consider_home`, no last-seen tracking.
+
+```python
+async def _read_clients(self) -> dict[str, str | None]:
+    presence = await self.client.get_presence()
+    if not presence.arp_scan_available:
+        ...  # e.g. a repair issue: "apk add arp-scan" (Wi-Fi + neighbours still work)
+    names = self._mac2name or {}
+    return {mac: names.get(mac) for mac in presence.clients}
+```
+
+- `get_presence()` raises only `UbusAuthenticationError` and
+  `UbusConnectionError`; map them as above. A router without radios is not
+  an error (`wifi_available` is `False`), so the `UpdateFailed` for "no
+  hostapd data" goes away.
+- Each `PresentClient` has `ip_address`, `sources` (`wifi`, `arp`,
+  `neighbor`) and `interface`, if the entity should expose them.
+- As root, `get_presence()` needs only `apk add arp-scan`. A dedicated
+  account needs the `iwinfo` and `file exec` entries of the README's ACL.
+
 ## Requirements and ACL
 
 `get_host_hints()` and the other `luci-rpc` calls need `rpcd-mod-luci`, and
 `get_dnsmasq_leases()` needs `rpcd-mod-file`; both are installed with LuCI.
 `get_odhcpd_ipv4_leases()` needs the full `odhcpd` package. To run the
 integration without root, see the README section *Minimal ACL for a
-non-root account*.
+non-root account*. Root's default ACL on OpenWrt 25.12 does **not** allow
+`hostapd.* get_clients` or reading `/tmp/dhcp.leases`; see the README section
+*ACLs: root and a non-root account*.

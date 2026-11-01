@@ -1,0 +1,5 @@
+{
+  "source": "derived: line format of busybox 'ip -4 neigh show' as printed on OpenWrt 25.12.6 (2026-11-01); rpcd file.c rpc_file_exec_reply returns code/stdout/stderr. Addresses match the 25.12.5 fixtures; values are synthetic.",
+  "derived": true,
+  "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":[0,{\"code\":0,\"stdout\":\"192.168.77.132 dev br-lan lladdr 02:42:c0:a8:4d:11 used 0/0/0 probes 1 REACHABLE\\n192.168.77.254 dev br-lan lladdr 3a:2f:46:eb:74:86 used 300/300/280 probes 1 STALE\\n192.168.77.50 dev br-lan  used 12/71/9 probes 6 FAILED\\n10.0.2.2 dev eth1 lladdr 52:55:0a:00:02:02 ref 1 used 0/0/0 probes 1 REACHABLE\\n\"}]}"
+}

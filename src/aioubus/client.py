@@ -3,18 +3,21 @@
 import asyncio
 import base64
 import binascii
+import ipaddress
 import itertools
 import json
 import logging
+import re
 import ssl
 import time
-from collections.abc import Mapping
+from collections.abc import Awaitable, Mapping, Sequence
 from types import TracebackType
 from typing import Any, Literal, Self
 
 import aiohttp
 from yarl import URL
 
+from . import _presence
 from ._parse import JsonObject, as_list, as_object
 from .const import (
     DEFAULT_PATH,
@@ -24,10 +27,14 @@ from .const import (
     UbusStatus,
 )
 from .exceptions import (
+    UbusArpScanUnavailableError,
     UbusAuthenticationError,
+    UbusCallError,
     UbusConnectionError,
     UbusError,
     UbusHttpError,
+    UbusNotFoundError,
+    UbusObjectNotFoundError,
     UbusPermissionError,
     UbusResponseError,
     UbusSSLError,
@@ -39,18 +46,26 @@ from .models import (
     BoardJson,
     DhcpLease,
     DnsmasqLease,
+    ExecResult,
     HostapdClients,
     HostHint,
+    LanInterface,
+    Neighbor,
     NetworkDevice,
     OdhcpdLease,
+    Presence,
     SessionInfo,
     SystemBoard,
     UciSection,
     UciValue,
+    WifiStation,
     WirelessRadio,
+    parse_arp_scan,
     parse_dhcp_leases,
     parse_dnsmasq_leases,
     parse_host_hints,
+    parse_ip_neighbors,
+    parse_iwinfo_assoclist,
     parse_odhcpd_leases,
     parse_uci_config,
     parse_uci_section,
@@ -68,6 +83,39 @@ _EXPIRY_MARGIN = 5.0
 
 _HOSTAPD_PREFIX = "hostapd."
 _DNSMASQ_DEFAULT_LEASEFILE = "/tmp/dhcp.leases"  # noqa: S108 - device path
+
+ARP_SCAN_COMMAND = "/usr/bin/arp-scan"
+IP_COMMAND = "/sbin/ip"
+# The exact argument list: rpcd matches `file exec` ACL entries that carry
+# arguments against the whole command line, and root's LuCI ACL has this one.
+_IP_NEIGH_PARAMS = ("-4", "neigh", "show")
+_ARP_SCAN_CHUNK = 256
+_MAX_ARP_SCAN_RETRY = 10
+_STDERR_EXCERPT = 200
+# Linux interface names: at most 15 bytes, no '/' or whitespace. A leading
+# '-' would be parsed as an option, so it is rejected too.
+_IFNAME_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.:@-]{0,14}")
+
+# Errors get_presence() never swallows: the router could not be asked at all.
+_FATAL_ERRORS = (UbusAuthenticationError, UbusConnectionError)
+
+
+async def _optional[T](what: str, awaitable: Awaitable[T]) -> T | None:
+    """Await an optional data source; ``None`` if the router cannot supply it."""
+    try:
+        return await awaitable
+    except _FATAL_ERRORS:
+        raise
+    except UbusResponseError as err:
+        _LOGGER.warning("ignoring malformed %s: %s", what, err)
+    except UbusError as err:
+        _LOGGER.debug("%s unavailable: %s", what, err)
+    return None
+
+
+def _stderr_excerpt(stderr: str) -> str:
+    line = stderr.strip().partition("\n")[0]
+    return line[:_STDERR_EXCERPT] or "no stderr"
 
 
 class _SessionRejectedError(Exception):
@@ -536,6 +584,258 @@ class UbusClient:
         odhcpd serving DHCPv4; otherwise :class:`UbusNotFoundError`.
         """
         return parse_odhcpd_leases(await self.call("dhcp", "ipv4leases"))
+
+    # -- iwinfo / file exec / presence --------------------------------------
+
+    async def get_iwinfo_assoclist(self, device: str) -> tuple[WifiStation, ...]:
+        """``iwinfo assoclist`` for one wireless interface, e.g. ``phy0-ap0``.
+
+        Requires rpcd's ``iwinfo`` plugin (``rpcd-mod-iwinfo``, installed
+        with LuCI). Root's default ACL allows it; ``hostapd get_clients``
+        is not allowed for root without a custom ACL.
+        """
+        payload = await self.call("iwinfo", "assoclist", {"device": device})
+        return parse_iwinfo_assoclist(payload, device)
+
+    async def list_wifi_ap_interfaces(self) -> tuple[str, ...]:
+        """AP interfaces (``ifname``) of enabled radios that are up.
+
+        Based on ``luci-rpc getWirelessDevices``. Returns ``()`` on a device
+        without wireless. Raises :class:`UbusObjectNotFoundError` if
+        ``rpcd-mod-luci`` is missing.
+        """
+        try:
+            radios = await self.get_wireless_devices()
+        except UbusObjectNotFoundError:
+            raise
+        except UbusNotFoundError:
+            return ()
+        return _presence.ap_interfaces(radios)
+
+    async def file_exec(self, command: str, params: Sequence[str] = ()) -> ExecResult:
+        """``file exec``: run ``command`` with ``params`` on the device.
+
+        Requires ``rpcd-mod-file`` and a ``file`` ACL entry with ``exec`` for
+        the command. An entry without arguments allows any arguments; one
+        with arguments must match the whole command line. A command that is
+        not installed raises :class:`UbusNotFoundError`, one the ACL does not
+        allow :class:`UbusPermissionError`. A non-zero exit code is returned,
+        not raised.
+        """
+        args: JsonObject = {"command": command}
+        if params:
+            args["params"] = list(params)
+        payload = await self.call("file", "exec", args)
+        return ExecResult.from_json(payload, f"file.exec({command})")
+
+    async def _exec_checked(self, command: str, params: Sequence[str]) -> str:
+        """Run ``command``; return stdout, raise :class:`UbusCallError` on failure."""
+        if command == ARP_SCAN_COMMAND:
+            result = await self._exec_arp_scan(params)
+        else:
+            result = await self.file_exec(command, params)
+        if result.code != 0:
+            raise UbusCallError(
+                f"{command} exited with code {result.code}: {_stderr_excerpt(result.stderr)}"
+            )
+        return result.stdout
+
+    async def _exec_arp_scan(self, params: Sequence[str]) -> ExecResult:
+        try:
+            return await self.file_exec(ARP_SCAN_COMMAND, params)
+        except UbusNotFoundError as err:
+            # Status 4 means the binary is missing; -32000 (no `file` object)
+            # and METHOD_NOT_FOUND are other UbusNotFoundErrors.
+            if err.status != UbusStatus.NOT_FOUND:
+                raise
+            raise UbusArpScanUnavailableError(
+                f"{ARP_SCAN_COMMAND} is not installed (apk add arp-scan)", status=err.status
+            ) from err
+
+    async def get_ipv4_neighbors(self) -> tuple[Neighbor, ...]:
+        """Read the kernel's IPv4 neighbour table (``/sbin/ip -4 neigh show``).
+
+        Root's default ACL allows exactly this command line. busybox ``ip``
+        on OpenWrt has no JSON output, so the text is parsed.
+        """
+        return parse_ip_neighbors(await self._exec_checked(IP_COMMAND, _IP_NEIGH_PARAMS))
+
+    async def arp_scan(
+        self, interface: str, targets: Sequence[str], *, retry: int = 2
+    ) -> dict[str, str]:
+        """ARP-probe ``targets`` on ``interface``; return ``{mac: ip}`` of replies.
+
+        Runs ``/usr/bin/arp-scan -I <interface> -q -x --retry=<retry> <ip>…``
+        through ``file exec``, at most 256 targets per call. Requires the
+        ``arp-scan`` package (``apk add arp-scan``) and a ``file`` ACL entry
+        for ``/usr/bin/arp-scan`` without arguments (root's default ACL has
+        one).
+
+        Raises :class:`ValueError` for an invalid interface name, target or
+        ``retry``; :class:`UbusArpScanUnavailableError` if arp-scan is not
+        installed; :class:`UbusPermissionError` if the ACL does not allow it;
+        :class:`UbusCallError` if arp-scan exits with an error.
+        """
+        if not _IFNAME_RE.fullmatch(interface):
+            raise ValueError(f"invalid interface name: {interface!r}")
+        if not 0 <= retry <= _MAX_ARP_SCAN_RETRY:
+            raise ValueError(f"retry must be between 0 and {_MAX_ARP_SCAN_RETRY}")
+        ips = list(dict.fromkeys(str(ipaddress.IPv4Address(target)) for target in targets))
+        replies: dict[str, str] = {}
+        for start in range(0, len(ips), _ARP_SCAN_CHUNK):
+            chunk = ips[start : start + _ARP_SCAN_CHUNK]
+            params = ["-I", interface, "-q", "-x", f"--retry={retry}", *chunk]
+            stdout = await self._exec_checked(ARP_SCAN_COMMAND, params)
+            for mac, ip in parse_arp_scan(stdout).items():
+                replies.setdefault(mac, ip)
+        return replies
+
+    async def _wan_devices(self) -> frozenset[str]:
+        wan = set(_presence.DEFAULT_WAN_INTERFACES)
+        zones = await _optional(
+            "firewall zones", self.uci_get_config("firewall", section_type="zone")
+        )
+        if zones:
+            wan |= _presence.wan_interfaces_from_zones(zones)
+        interfaces = await _optional(
+            "network interfaces", self.uci_get_config("network", section_type="interface")
+        )
+        if interfaces is not None:
+            return _presence.wan_devices_from_uci(interfaces, wan)
+        board = await _optional("board.json", self.get_board_json())
+        return _presence.wan_devices_from_board(board) if board is not None else frozenset()
+
+    async def list_lan_interfaces(self) -> tuple[LanInterface, ...]:
+        """Router devices on the LAN side: up, with an IPv4 subnet, not WAN.
+
+        WAN devices are the UCI ``network`` interfaces ``wan``, ``wan6`` and
+        those in the firewall zone ``wan``; ``board.json`` is the fallback.
+        Bridges and VLAN devices (``br-lan``, ``eth0.10``) are included.
+        Requires ``rpcd-mod-luci`` (``getNetworkDevices``).
+        """
+        devices = await self.get_network_devices()
+        return _presence.lan_interfaces(devices, await self._wan_devices())
+
+    async def _wifi_interfaces(self) -> tuple[str, ...]:
+        try:
+            return await self.list_wifi_ap_interfaces()
+        except UbusObjectNotFoundError, UbusPermissionError:
+            # No luci-rpc, or not allowed: every hostapd object is a candidate.
+            return await self.list_hostapd_interfaces()
+
+    async def _authorized_stations(self, interface: str) -> frozenset[str] | None:
+        """MACs authorized on ``interface``: ``iwinfo``, else ``hostapd``."""
+        try:
+            stations = await self.get_iwinfo_assoclist(interface)
+        except _FATAL_ERRORS:
+            raise
+        except (UbusPermissionError, UbusNotFoundError) as err:
+            _LOGGER.debug("iwinfo assoclist %s unavailable (%s); trying hostapd", interface, err)
+        else:
+            return frozenset(s.mac for s in stations if s.authorized)
+        result = await _optional(f"hostapd {interface}", self.get_hostapd_clients(interface))
+        if result is None or result.frequency is None:
+            # Unreadable, or a wired 802.1X authenticator: not Wi-Fi.
+            return None
+        return frozenset(mac for mac, c in result.clients.items() if c.authorized)
+
+    async def _scan(self, targets: Mapping[str, tuple[str, ...]]) -> dict[str, dict[str, str]]:
+        """ARP-scan each LAN device; ``{}`` per device on failure.
+
+        Raises :class:`UbusArpScanUnavailableError`/:class:`UbusPermissionError`
+        if arp-scan cannot run at all.
+        """
+        replies: dict[str, dict[str, str]] = {}
+        if not targets:
+            # Nothing to probe: still find out whether arp-scan is usable.
+            await self._exec_arp_scan(["--version"])
+            return replies
+        for device, ips in targets.items():
+            try:
+                replies[device] = await self.arp_scan(device, ips)
+            except (*_FATAL_ERRORS, UbusArpScanUnavailableError, UbusPermissionError):
+                raise
+            except UbusError as err:
+                _LOGGER.debug("arp-scan on %s failed: %s", device, err)
+        return replies
+
+    async def get_presence(self) -> Presence:
+        """Which clients the router sees as present right now.
+
+        A client is present if, during this call, it is associated and
+        authorized on a local AP interface (``iwinfo assoclist``, or
+        ``hostapd get_clients`` where iwinfo is unavailable), **or** it
+        replied to an ARP scan (``arp-scan``), **or** the kernel's neighbour
+        table has it as ``REACHABLE`` on a LAN device. Nothing is carried
+        over from earlier calls.
+
+        ARP targets are the IPv4 addresses that host hints, DHCPv4 leases
+        and the neighbour table know on a LAN subnet, minus the router's own
+        addresses and clients already seen on Wi-Fi. Whole subnets are never
+        scanned.
+
+        Missing optional sources (no radios, no ``arp-scan``, ACL denials)
+        reduce what is reported, see :attr:`Presence.wifi_available` and
+        :attr:`Presence.arp_scan_available`; only authentication and
+        connection errors are raised.
+        """
+        try:
+            async with asyncio.TaskGroup() as tg:
+                wifi_t = tg.create_task(_optional("wireless interfaces", self._wifi_interfaces()))
+                devices_t = tg.create_task(_optional("network devices", self.get_network_devices()))
+                wan_t = tg.create_task(self._wan_devices())
+                hints_t = tg.create_task(_optional("host hints", self.get_host_hints()))
+                leases_t = tg.create_task(_optional("DHCP leases", self.get_dhcp_leases(4)))
+                neigh_t = tg.create_task(_optional("neighbour table", self.get_ipv4_neighbors()))
+        except ExceptionGroup as group:
+            raise group.exceptions[0] from None
+
+        devices = devices_t.result() or {}
+        hints = hints_t.result() or {}
+        leases = leases_t.result() or ()
+        neighbors = neigh_t.result() or ()
+        ap_ifaces = wifi_t.result() or ()
+
+        wifi: dict[str, str] = {}
+        stations = await asyncio.gather(*(self._authorized_stations(i) for i in ap_ifaces))
+        wifi_available = False
+        for iface, macs in zip(ap_ifaces, stations, strict=True):
+            if macs is None:
+                continue
+            wifi_available = True
+            for mac in macs:
+                wifi.setdefault(mac, iface)
+
+        lan = _presence.lan_interfaces(devices, wan_t.result())
+        own_ips, own_macs = _presence.own_addresses(devices)
+        targets = _presence.scan_targets(
+            lan,
+            _presence.ip_to_macs(hints, leases, neighbors),
+            own_ips,
+            own_macs | frozenset(wifi),
+        )
+        arp_scan_available = True
+        try:
+            arp = await self._scan(targets)
+        except _FATAL_ERRORS:
+            raise
+        except UbusError as err:
+            _LOGGER.debug("arp-scan unavailable: %s", err)
+            arp_scan_available = False
+            arp = {}
+
+        return Presence(
+            clients=_presence.combine(
+                wifi=wifi,
+                arp=arp,
+                neighbors=neighbors,
+                lan_devices=frozenset(iface.device for iface in lan),
+                own_macs=own_macs,
+                ips=_presence.known_ips(hints, leases, neighbors),
+            ),
+            wifi_available=wifi_available,
+            arp_scan_available=arp_scan_available,
+        )
 
 
 __all__ = ["UbusClient", "UbusError"]

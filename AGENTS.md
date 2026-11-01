@@ -2,13 +2,16 @@
 
 aioubus is an async Python client for OpenWrt's ubus HTTP/JSON-RPC API
 (`/ubus` on uhttpd or nginx). Home Assistant integrations use it as a
-dependency, so it must not import Home Assistant or contain presence or
-business logic. It parses the protocol and returns typed models.
+dependency, so it must not import Home Assistant or keep presence state.
+It parses the protocol and returns typed models. The one combination it
+does, `get_presence()`, applies a fixed rule to the router's observations
+from that single call; nothing carries over between calls.
 
 ## Layout
 
 - `src/aioubus/client.py`: `UbusClient` (transport, login, session renewal, typed wrappers)
 - `src/aioubus/models.py`: frozen dataclasses for every response; `_parse.py` validates the payloads
+- `src/aioubus/_presence.py`: pure helpers behind `get_presence()` (LAN/WAN detection, ARP targets, the presence rule)
 - `src/aioubus/exceptions.py`: error hierarchy rooted at `UbusError`; `const.py` has the status codes
 - `tests/`: unit tests against `FakeUbus` (`conftest.py`), a local HTTP/HTTPS server that replays fixtures
 - `tests/fixtures/openwrt-*`: raw bodies captured from real devices; `derived/` holds bodies written from upstream source, with the source cited

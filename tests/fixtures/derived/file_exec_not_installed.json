@@ -1,0 +1,5 @@
+{
+  "source": "derived from openwrt/rpcd file.c: exec of a command that does not exist returns UBUS_STATUS_NOT_FOUND; observed for /usr/bin/arp-scan on OpenWrt 25.12.6 before 'apk add arp-scan' (2026-11-01)",
+  "derived": true,
+  "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":[4]}"
+}

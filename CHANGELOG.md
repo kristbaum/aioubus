@@ -2,6 +2,29 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## 0.5.0 — unreleased
+
+- `get_presence()`: wired and Wi-Fi clients the router sees during this
+  call. A client is present if it is authorized on a local AP interface
+  (`iwinfo assoclist`, `hostapd get_clients` as fallback), replied to this
+  call's ARP scan, or is `REACHABLE` in the kernel's neighbour table.
+  Nothing is kept between calls. Returns `Presence` with `clients`
+  (`PresentClient`), `wifi_available` and `arp_scan_available`; missing
+  optional sources do not raise.
+- New wrappers: `get_iwinfo_assoclist()` (`WifiStation`),
+  `list_wifi_ap_interfaces()`, `file_exec()` (`ExecResult`),
+  `get_ipv4_neighbors()` (`Neighbor`), `arp_scan()` and
+  `list_lan_interfaces()` (`LanInterface`).
+- New exception `UbusArpScanUnavailableError` (a `UbusNotFoundError`) when
+  `/usr/bin/arp-scan` is not installed.
+- `parse_host_hints`, `parse_dhcp_leases`, `parse_odhcpd_leases`,
+  `parse_iwinfo_assoclist`, `parse_ip_neighbors` and `parse_arp_scan` are
+  exported from the package root.
+- README: root's default ACL on OpenWrt 25.12 (it cannot call
+  `hostapd get_clients` or read the dnsmasq lease file), and the minimal ACL
+  now grants `iwinfo assoclist`, `file exec` for `arp-scan` and
+  `ip -4 neigh show`, and `uci` read for `firewall`.
+
 ## 0.4.0 — 2026-10-08
 
 - Package metadata only: the author email was removed. No code changes.
