@@ -2,7 +2,7 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
-## 0.5.0 — unreleased
+## 0.5.0 — 2026-12-20
 
 - `get_presence()`: wired and Wi-Fi clients the router sees during this
   call. A client is present if it is authorized on a local AP interface
