@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # fakedevs.sh - generate fake wired and Wi-Fi devices against the OpenWrt test VM (see lab.sh)
 #
-# Wired fakes: network namespaces on the host bridge (br-owrt), with a DHCP lease
-#              from OpenWrt and a keepalive ping so they stay in the ARP table.
+# Wired fakes: network namespaces on the host bridge (br-owrt). Depending on their
+#              profile (see the device table) they take a DHCP lease or use a fixed
+#              address, and a keepalive ping keeps them in the router's ARP table.
 # Wi-Fi fakes: station interfaces on mac80211_hwsim radios inside the VM,
 #              configured via ssh + uci, so they show up in hostapd get_clients.
 #
@@ -10,11 +11,12 @@
 #   fakedevs.sh setup                    push Wi-Fi station configs to the router
 #   fakedevs.sh up   <name|all|wired|wifi>
 #   fakedevs.sh down <name|all|wired|wifi> [--hard]
+#   fakedevs.sh sleep <name|wired>       wired only: link down, keeps address and lease; `up` wakes it
 #   fakedevs.sh churn [interval_s] [rounds]   randomly toggle "mobile" devices (rounds 0 = forever)
 #   fakedevs.sh wait [timeout_s]         wait until every Wi-Fi fake that is up has associated
 #   fakedevs.sh status
 #   fakedevs.sh list
-#   fakedevs.sh expect <wired|wifi>      print "mac=name,..." of fakes that are up (no root needed)
+#   fakedevs.sh expect <wired|fixed|wifi>  print "mac=name,..." of fakes that are up (no root needed)
 #   fakedevs.sh cleanup                  remove all fakes and router-side config
 #
 # Settings come from lab.env (ROUTER, BRIDGE, SSID, PSK, LAB_NET, LAB_DIR);
@@ -31,21 +33,33 @@ STATE_DIR="/run/fakedevs"
 
 # ---------------------------------------------------------------------------
 # Device table
-#   name | medium (wired|wifi) | MAC | role (static|mobile) | description
+#   name | medium (wired|wifi) | MAC | role (static|mobile) | profile | description
 # Wi-Fi devices are assigned radio1..radio7 in table order (radio0 is the AP).
 # MACs starting with 02: are locally administered, like phones with randomized MACs.
+#
+# Profiles (wired only; Wi-Fi fakes are stations on the router and take no address):
+#   dhcp            DHCP lease, sends its hostname
+#   dhcp-noname     DHCP lease, sends no hostname (many IoT devices)
+#   fixed-ip        address set on the device, outside the DHCP pool; no lease, no name
+#   fixed-ip-named  fixed-ip, named on the router under DHCP and DNS > Hostnames
+#   ...,quiet       pings the router every 10 min instead of every 5 s, so its
+#                   neighbour entry goes STALE while it is still there
 # ---------------------------------------------------------------------------
 DEVICES=(
-  "nas|wired|00:11:32:a1:00:01|static|Synology NAS"
-  "hue-bridge|wired|00:17:88:a1:00:02|static|Philips Hue bridge"
-  "raspberrypi|wired|dc:a6:32:a1:00:03|static|Raspberry Pi 4"
-  "sonos-wired|wired|00:0e:58:a1:00:04|static|Sonos speaker"
-  "desktop|wired|02:00:00:a1:00:05|mobile|Desktop PC (sleeps)"
-  "iphone|wifi|f0:18:98:b2:00:01|mobile|iPhone (fixed MAC)"
-  "android|wifi|02:5a:3c:b2:00:02|mobile|Android phone (randomized MAC)"
-  "laptop|wifi|02:00:00:b2:00:03|mobile|Laptop"
-  "esp32-sensor|wifi|24:0a:c4:b2:00:04|static|ESP32 sensor"
-  "nest-thermostat|wifi|18:b4:30:b2:00:05|static|Nest thermostat"
+  "nas|wired|00:11:32:a1:00:01|static|dhcp|Synology NAS"
+  "hue-bridge|wired|00:17:88:a1:00:02|static|dhcp|Philips Hue bridge"
+  "raspberrypi|wired|dc:a6:32:a1:00:03|static|dhcp|Raspberry Pi 4"
+  "sonos-wired|wired|00:0e:58:a1:00:04|static|dhcp|Sonos speaker"
+  "desktop|wired|02:00:00:a1:00:05|mobile|dhcp|Desktop PC (sleeps)"
+  "printer|wired|00:80:77:a1:00:06|static|fixed-ip|Network printer (fixed IP)"
+  "homeserver|wired|02:00:00:a1:00:07|static|fixed-ip-named|Home server (fixed IP, named on the router)"
+  "ipcam|wired|9c:8e:cd:a1:00:08|static|dhcp-noname|PoE camera (no DHCP hostname)"
+  "tv|wired|a8:23:fe:a1:00:09|static|dhcp,quiet|Smart TV in standby"
+  "iphone|wifi|f0:18:98:b2:00:01|mobile|-|iPhone (fixed MAC)"
+  "android|wifi|02:5a:3c:b2:00:02|mobile|-|Android phone (randomized MAC)"
+  "laptop|wifi|02:00:00:b2:00:03|mobile|-|Laptop"
+  "esp32-sensor|wifi|24:0a:c4:b2:00:04|static|-|ESP32 sensor"
+  "nest-thermostat|wifi|18:b4:30:b2:00:05|static|-|Nest thermostat"
 )
 
 # ---------------------------------------------------------------------------
@@ -54,8 +68,18 @@ DEVICES=(
 die()  { echo "error: $*" >&2; exit 1; }
 log()  { printf '%s  %s\n' "$(date +%T)" "$*"; }
 
-field() { # field <record> <index 1..5>
+field() { # field <record> <index 1..6>
   echo "$1" | cut -d'|' -f"$2"
+}
+
+addressing_of() { # dhcp | dhcp-noname | fixed-ip | fixed-ip-named
+  field "$(record_of "$1")" 5 | cut -d, -f1
+}
+
+is_quiet() { [[ ",$(field "$(record_of "$1")" 5)," == *,quiet,* ]]; }
+
+fixed_ip_of() { # below dnsmasq's default pool (.100-.249), as people set them
+  echo "$STATIC_NET.$((50 + $(index_of "$1")))"
 }
 
 record_of() {
@@ -134,10 +158,12 @@ EOF
 # wired devices
 # ---------------------------------------------------------------------------
 wired_up() {
-  local name="$1" rec mac idx ns veth client ip
+  local name="$1" rec mac idx ns veth client ip addressing
   rec="$(record_of "$name")"; mac="$(field "$rec" 3)"
   idx="$(index_of "$name")"; ns="fd-$name"; veth="fdv$idx"
+  addressing="$(addressing_of "$name")"
 
+  if wired_is_asleep "$name"; then wired_wake "$name"; return; fi
   if ip netns list | grep -qw "$ns"; then log "$name already up"; return; fi
 
   ip netns add "$ns"
@@ -148,17 +174,28 @@ wired_up() {
   ip -n "$ns" link set eth0 up
 
   client="$(dhcp_client)"
+  [[ "$addressing" == fixed-ip* ]] && client=fixed
   case "$client" in
     udhcpc)
+      local opts=()
+      [[ "$addressing" == dhcp-noname ]] || opts=(-x "hostname:$name")
       ip netns exec "$ns" busybox udhcpc -i eth0 -q -n -t 5 \
-        -x "hostname:$name" -s "$STATE_DIR/udhcpc.sh" >/dev/null 2>&1 \
+        "${opts[@]}" -s "$STATE_DIR/udhcpc.sh" >/dev/null 2>&1 \
         || log "$name: no DHCP lease"
       ;;
     dhclient)
-      printf 'send host-name "%s";\n' "$name" > "$STATE_DIR/$name.dhclient.conf"
+      if [[ "$addressing" == dhcp-noname ]]; then : > "$STATE_DIR/$name.dhclient.conf"
+      else printf 'send host-name "%s";\n' "$name" > "$STATE_DIR/$name.dhclient.conf"
+      fi
       ip netns exec "$ns" dhclient -1 -cf "$STATE_DIR/$name.dhclient.conf" \
         -pf "$STATE_DIR/$name.dhclient.pid" -lf "$STATE_DIR/$name.leases" eth0 \
         >/dev/null 2>&1 || log "$name: no DHCP lease"
+      ;;
+    fixed)
+      ip="$(fixed_ip_of "$name")"
+      ip -n "$ns" addr add "$ip/24" dev eth0
+      ip -n "$ns" route replace default via "$ROUTER" dev eth0
+      [[ "$addressing" == fixed-ip-named ]] && name_on_router "$name" "$ip"
       ;;
     none)
       ip="$STATIC_NET.$((200 + idx))"
@@ -167,24 +204,63 @@ wired_up() {
       ;;
   esac
 
-  # keepalive so the router keeps a REACHABLE neighbour entry
-  ip netns exec "$ns" sh -c "while :; do ping -c1 -W1 $ROUTER >/dev/null 2>&1; sleep 5; done" \
+  start_keepalive "$name"
+  ip="$(ip -n "$ns" -4 -o addr show dev eth0 | awk '{print $4}' | cut -d/ -f1)"
+  log "UP    wired  $name  $mac  ${ip:-no-ip}  ($(field "$rec" 5))"
+}
+
+start_keepalive() { # pings keep the router's neighbour entry fresh, like real traffic
+  local name="$1" interval=5
+  is_quiet "$name" && interval=600
+  ip netns exec "fd-$name" sh -c "while :; do ping -c1 -W1 $ROUTER >/dev/null 2>&1; sleep $interval; done" \
     </dev/null >/dev/null 2>&1 &
   echo $! > "$STATE_DIR/$name.pid"
-
-  ip="$(ip -n "$ns" -4 -o addr show dev eth0 | awk '{print $4}' | cut -d/ -f1)"
-  log "UP    wired  $name  $mac  ${ip:-no-ip}"
 }
+
+stop_keepalive() {
+  if [[ -f "$STATE_DIR/$1.pid" ]]; then
+    kill "$(cat "$STATE_DIR/$1.pid")" 2>/dev/null
+    rm -f "$STATE_DIR/$1.pid"
+  fi
+}
+
+name_on_router() { # name ip: a LuCI "Hostnames" entry, which dnsmasq serves forward and reverse
+  local sec; sec="$(uci_name "$1")"
+  rssh "uci set dhcp.$sec=domain; uci set dhcp.$sec.name='$1'; uci set dhcp.$sec.ip='$2'; \
+        uci commit dhcp; service dnsmasq reload" || log "$1: could not name it on the router"
+}
+
+# Asleep: the link is down but the device has not left. It keeps its address
+# and lease, stops answering, and the router's entry goes STALE, then FAILED
+# once the router probes it.
+wired_sleep() {
+  local name="$1"
+  ip netns list | grep -qw "fd-$name" || { log "$name is not up"; return; }
+  wired_is_asleep "$name" && return
+  stop_keepalive "$name"
+  ip -n "fd-$name" link set eth0 down
+  touch "$STATE_DIR/$name.asleep"
+  log "SLEEP wired  $name  $(field "$(record_of "$name")" 3)"
+}
+
+wired_wake() {
+  local name="$1"
+  rm -f "$STATE_DIR/$name.asleep"
+  ip -n "fd-$name" link set eth0 up
+  ip -n "fd-$name" route replace default via "$ROUTER" dev eth0 2>/dev/null
+  start_keepalive "$name"
+  log "WAKE  wired  $name  $(field "$(record_of "$name")" 3)"
+}
+
+wired_is_asleep() { [[ -f "$STATE_DIR/$1.asleep" ]]; }
 
 wired_down() {
   local name="$1" hard="$2"
   local ns="fd-$name" rec mac
   rec="$(record_of "$name")"; mac="$(field "$rec" 3)"
 
-  if [[ -f "$STATE_DIR/$name.pid" ]]; then
-    kill "$(cat "$STATE_DIR/$name.pid")" 2>/dev/null
-    rm -f "$STATE_DIR/$name.pid"
-  fi
+  stop_keepalive "$name"
+  rm -f "$STATE_DIR/$name.asleep"
   [[ -f "$STATE_DIR/$name.dhclient.pid" ]] && kill "$(cat "$STATE_DIR/$name.dhclient.pid")" 2>/dev/null
   rm -f "$STATE_DIR/$name".dhclient.* "$STATE_DIR/$name.leases"
 
@@ -200,7 +276,7 @@ wired_down() {
   log "DOWN  wired  $name  $mac$([[ $hard == 1 ]] && echo '  (neighbour flushed)')"
 }
 
-wired_is_up() { ip netns list | grep -qw "fd-$1"; }
+wired_is_up() { ip netns list | grep -qw "fd-$1" && ! wired_is_asleep "$1"; }
 
 # ---------------------------------------------------------------------------
 # Wi-Fi devices (station interfaces on hwsim radios inside the VM)
@@ -269,6 +345,11 @@ dev_down() {
     wired) wired_down "$1" "$2" ;; wifi) wifi_down "$1" "$2" ;;
   esac
 }
+dev_sleep() {
+  case "$(field "$(record_of "$1")" 2)" in
+    wired) wired_sleep "$1" ;; wifi) log "$1: Wi-Fi fakes cannot sleep, use down" ;;
+  esac
+}
 dev_is_up() {
   case "$(field "$(record_of "$1")" 2)" in
     wired) wired_is_up "$1" ;; wifi) wifi_is_up "$1" ;;
@@ -276,11 +357,11 @@ dev_is_up() {
 }
 
 cmd_list() {
-  printf '%-16s %-6s %-18s %-7s %s\n' NAME MEDIUM MAC ROLE DESCRIPTION
+  printf '%-16s %-6s %-18s %-7s %-20s %s\n' NAME MEDIUM MAC ROLE PROFILE DESCRIPTION
   local r
   for r in "${DEVICES[@]}"; do
-    IFS='|' read -r n m mac role desc <<< "$r"
-    printf '%-16s %-6s %-18s %-7s %s\n' "$n" "$m" "$mac" "$role" "$desc"
+    IFS='|' read -r n m mac role profile desc <<< "$r"
+    printf '%-16s %-6s %-18s %-7s %-20s %s\n' "$n" "$m" "$mac" "$role" "$profile" "$desc"
   done
 }
 
@@ -289,7 +370,9 @@ cmd_status() {
   local r n state
   for r in "${DEVICES[@]}"; do
     n="$(field "$r" 1)"
-    if dev_is_up "$n"; then state=UP; else state=down; fi
+    if dev_is_up "$n"; then state=UP
+    elif [[ "$(field "$r" 2)" == wired ]] && wired_is_asleep "$n"; then state=asleep
+    else state=down; fi
     printf '  %-16s %-6s %-18s %s\n' "$n" "$(field "$r" 2)" "$(field "$r" 3)" "$state"
   done
   echo
@@ -327,12 +410,25 @@ cmd_wait() {
   done
 }
 
-cmd_expect() { # mac=name pairs of the fakes of one medium that are currently up
-  local medium="$1" r n out=()
+# mac=name pairs of the fakes that are up, per kind:
+#   wired  wired DHCP clients; name is empty for dhcp-noname
+#   fixed  wired fixed-IP devices; name is empty unless named on the router
+#   wifi   Wi-Fi stations
+cmd_expect() {
+  local kind="$1" r n a name out=()
   for r in "${DEVICES[@]}"; do
-    [[ "$(field "$r" 2)" == "$medium" ]] || continue
-    n="$(field "$r" 1)"
-    dev_is_up "$n" && out+=("$(field "$r" 3)=$n")
+    n="$(field "$r" 1)"; name="$n"
+    case "$(field "$r" 2)" in
+      wifi) [[ "$kind" == wifi ]] || continue ;;
+      wired)
+        a="$(addressing_of "$n")"
+        if [[ "$a" == fixed-ip* ]]; then [[ "$kind" == fixed ]] || continue
+        else [[ "$kind" == wired ]] || continue
+        fi
+        [[ "$a" == dhcp-noname || "$a" == fixed-ip ]] && name=""
+        ;;
+    esac
+    dev_is_up "$n" && out+=("$(field "$r" 3)=$name")
   done
   local IFS=,; echo "${out[*]}"
 }
@@ -348,8 +444,13 @@ cmd_churn() {
   while (( rounds == 0 || i < rounds )); do
     n="${mobiles[RANDOM % ${#mobiles[@]}]}"
     if dev_is_up "$n"; then
-      # half of the departures are "hard" so both fast and slow expiry get exercised
-      dev_down "$n" $((RANDOM % 2))
+      # wired devices also fall asleep; of the rest, half of the departures
+      # are "hard" so both fast and slow expiry get exercised
+      if [[ "$(field "$(record_of "$n")" 2)" == wired ]] && (( RANDOM % 3 == 0 )); then
+        dev_sleep "$n"
+      else
+        dev_down "$n" $((RANDOM % 2))
+      fi
     else
       dev_up "$n"
     fi
@@ -366,6 +467,12 @@ cmd_cleanup() {
   done
   local script=""
   for r in "${DEVICES[@]}"; do
+    n="$(field "$r" 1)"
+    [[ "$(field "$r" 5)" == fixed-ip-named* ]] && script+="uci -q delete dhcp.$(uci_name "$n");"
+  done
+  rssh "$script uci commit dhcp; service dnsmasq reload" && log "router: Hostnames entries removed"
+  script=""
+  for r in "${DEVICES[@]}"; do
     [[ "$(field "$r" 2)" == "wifi" ]] || continue
     n="$(field "$r" 1)"
     script+="wifi down $(wifi_radio_of "$n") 2>/dev/null; uci -q delete wireless.$(uci_name "$n"); uci set wireless.$(wifi_radio_of "$n").disabled='1';"
@@ -380,9 +487,9 @@ main() {
   case "$cmd" in
     list) cmd_list; return ;;
     expect)
-      [[ "${1:-}" == wired || "${1:-}" == wifi ]] || die "usage: expect <wired|wifi>"
+      [[ "${1:-}" =~ ^(wired|fixed|wifi)$ ]] || die "usage: expect <wired|fixed|wifi>"
       cmd_expect "$1"; return ;;
-    ""|-h|--help) sed -n '2,22p' "$0"; return ;;
+    ""|-h|--help) sed -n '2,24p' "$0"; return ;;
   esac
 
   need_root
@@ -397,6 +504,7 @@ main() {
     setup)   wifi_setup ;;
     up)      for n in $(select_names "${args[0]:-all}"); do dev_up "$n"; done ;;
     down)    for n in $(select_names "${args[0]:-all}"); do dev_down "$n" "$hard"; done ;;
+    sleep)   for n in $(select_names "${args[0]:-wired}"); do dev_sleep "$n"; done ;;
     wait)    cmd_wait "${args[0]:-60}" ;;
     churn)   cmd_churn "${args[0]:-30}" "${args[1]:-0}" ;;
     status)  cmd_status ;;

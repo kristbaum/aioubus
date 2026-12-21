@@ -4,11 +4,14 @@
     AIOUBUS_LIVE_PASSWORD=... \\
     [AIOUBUS_LIVE_USERNAME=root] \\
     [AIOUBUS_LIVE_ACL_USER=hass AIOUBUS_LIVE_ACL_PASSWORD=...] \\
-    [AIOUBUS_LIVE_EXPECT_WIRED=mac=name,... AIOUBUS_LIVE_EXPECT_WIFI=mac=name,...] \\
+    [AIOUBUS_LIVE_EXPECT_WIRED=mac=name,... AIOUBUS_LIVE_EXPECT_FIXED=mac=name,...] \\
+    [AIOUBUS_LIVE_EXPECT_WIFI=mac=name,...] \\
     [AIOUBUS_LIVE_EXPECT_ARP_SCAN=1] \\
     pytest -m live
 
-The ``EXPECT`` variables list hosts that must be visible on the router; the
+The ``EXPECT`` variables list hosts that must be visible on the router: DHCP
+clients, hosts with a fixed address (no lease), and Wi-Fi stations. An empty
+name (``mac=``) means the router must not know a name for that host. The
 QEMU lab in ``real_test/`` sets them from its fake devices (``lab.sh test``).
 ``AIOUBUS_LIVE_EXPECT_ARP_SCAN`` asserts that ``arp-scan`` is installed and
 that the expected hosts are present according to :meth:`get_presence`.
@@ -26,6 +29,7 @@ from yarl import URL
 
 from aioubus import (
     HostapdClient,
+    HostHint,
     UbusCallError,
     UbusClient,
     UbusNotFoundError,
@@ -42,6 +46,7 @@ def expected_hosts(var: str) -> dict[str, str]:
 
 
 EXPECT_WIRED = expected_hosts("AIOUBUS_LIVE_EXPECT_WIRED")
+EXPECT_FIXED = expected_hosts("AIOUBUS_LIVE_EXPECT_FIXED")
 EXPECT_WIFI = expected_hosts("AIOUBUS_LIVE_EXPECT_WIFI")
 EXPECT_ARP_SCAN = bool(os.environ.get("AIOUBUS_LIVE_EXPECT_ARP_SCAN"))
 
@@ -49,6 +54,16 @@ pytestmark = [
     pytest.mark.live,
     pytest.mark.skipif(not LIVE_URL, reason="AIOUBUS_LIVE_URL not set"),
 ]
+
+
+def assert_hint_name(hint: HostHint, expected: str) -> None:
+    """Check a host-hint name against an ``EXPECT`` entry (empty: no name)."""
+    if not expected:
+        assert hint.name is None, hint
+        return
+    # Hint names come from reverse DNS, so dnsmasq appends the local domain
+    # ("nas.lan"); the lease file has the bare DHCP hostname.
+    assert (hint.name or "").partition(".")[0] == expected, hint
 
 
 def make_client(username: str, password: str, *, session_timeout: int | None = None) -> UbusClient:
@@ -149,14 +164,26 @@ async def test_live_wired_hosts_visible(live: UbusClient) -> None:
     assert EXPECT_WIRED.keys() <= hints.keys()
     for mac, name in EXPECT_WIRED.items():
         assert hints[mac].ipv4_addresses, mac
-        # Hint names come from reverse DNS, so dnsmasq appends the local
-        # domain ("nas.lan"); the lease file below has the bare DHCP hostname.
-        assert (hints[mac].name or "").partition(".")[0] == name
+        assert_hint_name(hints[mac], name)
 
     leases = {lease.mac: lease for lease in await live.get_dnsmasq_leases()}
     assert EXPECT_WIRED.keys() <= leases.keys()
     for mac, name in EXPECT_WIRED.items():
-        assert leases[mac].hostname == name
+        assert leases[mac].hostname == (name or None)
+
+
+@pytest.mark.skipif(not EXPECT_FIXED, reason="AIOUBUS_LIVE_EXPECT_FIXED not set")
+async def test_live_fixed_ip_hosts_visible(live: UbusClient) -> None:
+    # Known to the router only through its neighbour table, plus a name when
+    # one is configured on the router; never through a lease.
+    hints = await live.get_host_hints()
+    assert EXPECT_FIXED.keys() <= hints.keys()
+    for mac, name in EXPECT_FIXED.items():
+        assert hints[mac].ipv4_addresses, mac
+        assert_hint_name(hints[mac], name)
+
+    leases = {lease.mac for lease in await live.get_dnsmasq_leases()}
+    assert not EXPECT_FIXED.keys() & leases
 
 
 @pytest.mark.skipif(not EXPECT_WIFI, reason="AIOUBUS_LIVE_EXPECT_WIFI not set")
@@ -198,7 +225,8 @@ async def test_live_presence(live: UbusClient) -> None:
             assert "wifi" in result.clients[mac].sources, mac
     if EXPECT_ARP_SCAN:
         assert result.arp_scan_available
-        for mac in EXPECT_WIRED:
+        # Fixed-IP hosts have no lease: ARP and the neighbour table are all there is.
+        for mac in EXPECT_WIRED.keys() | EXPECT_FIXED.keys():
             assert {"arp", "neighbor"} & result.clients[mac].sources, mac
 
 
@@ -209,8 +237,7 @@ async def test_live_arp_scan(live: UbusClient) -> None:
     hints = await live.get_host_hints()
     targets = [ip for hint in hints.values() for ip in hint.ipv4_addresses if ip != own]
     replies = await live.arp_scan(lan.device, targets)
-    if EXPECT_WIRED:
-        assert EXPECT_WIRED.keys() <= replies.keys()
+    assert EXPECT_WIRED.keys() | EXPECT_FIXED.keys() <= replies.keys()
     with pytest.raises(UbusCallError):
         await live.arp_scan("nosuchdev0", targets[:1] or [own])
 

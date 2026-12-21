@@ -239,6 +239,7 @@ live_env() { # live_env <scheme>
   echo "AIOUBUS_LIVE_ACL_USER=$ACL_USER"
   echo "AIOUBUS_LIVE_ACL_PASSWORD=$ACL_PASSWORD"
   echo "AIOUBUS_LIVE_EXPECT_WIRED=$("$HERE/fakedevs.sh" expect wired)"
+  echo "AIOUBUS_LIVE_EXPECT_FIXED=$("$HERE/fakedevs.sh" expect fixed)"
   echo "AIOUBUS_LIVE_EXPECT_WIFI=$("$HERE/fakedevs.sh" expect wifi)"
   echo "AIOUBUS_LIVE_EXPECT_ARP_SCAN=1"
 }

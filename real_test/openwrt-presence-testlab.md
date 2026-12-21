@@ -52,7 +52,8 @@ and runs `pytest -m live tests/test_live.py` twice, over `http` and over
 | `AIOUBUS_LIVE_URL` | `http://192.168.77.1/ubus`, then `https://...` |
 | `AIOUBUS_LIVE_PASSWORD` | root password |
 | `AIOUBUS_LIVE_ACL_USER` / `_PASSWORD` | restricted `hass` account |
-| `AIOUBUS_LIVE_EXPECT_WIRED` | `mac=name,...` of the wired fakes that are up |
+| `AIOUBUS_LIVE_EXPECT_WIRED` | `mac=name,...` of the wired DHCP fakes that are up (`mac=` for one that sends no hostname) |
+| `AIOUBUS_LIVE_EXPECT_FIXED` | `mac=name,...` of the wired fixed-IP fakes that are up (`mac=` for one with no name on the router) |
 | `AIOUBUS_LIVE_EXPECT_WIFI` | `mac=name,...` of the Wi-Fi fakes that are up |
 
 Together the live tests cover:
@@ -60,8 +61,14 @@ Together the live tests cover:
 - login, every typed wrapper, `list`, and session expiry followed by re-login
 - the restricted ACL: allowed calls work, `file.read /etc/shadow` and
   `luci.setLocaltime` raise `UbusPermissionError`
-- wired fakes appear in `getHostHints` with an IPv4 address and their DHCP
-  hostname, and in the dnsmasq lease file read through `file.read`
+- wired DHCP fakes appear in `getHostHints` with an IPv4 address and their
+  DHCP hostname, and in the dnsmasq lease file read through `file.read`. A
+  fake that sends no hostname has a lease and an address, but no name.
+- wired fixed-IP fakes appear in `getHostHints` with an IPv4 address and are
+  absent from the leases. They have a name only when the router has a
+  *Hostnames* entry for them.
+- `get_presence()` and `arp_scan` report every wired fake that is up, DHCP
+  and fixed-IP alike, through `arp-scan` or the neighbour table.
 - Wi-Fi fakes appear in `hostapd.* get_clients` as authorized and associated
   on 2412 MHz, and `getWirelessDevices` returns radios. Fixtures captured
   from the lab are in `tests/fixtures/openwrt-25.12.5-hwsim/`.
@@ -96,9 +103,10 @@ are up, the presence tests are skipped.
      radio1..5   = Wi-Fi fakes as stations (radio6, radio7 spare)
 ```
 
-Wired fakes are network namespaces on the host bridge. Each gets a real
-DHCP lease from dnsmasq and pings the router every 5 s, so the router's
-neighbour table and lease file see them. Wi-Fi fakes are station interfaces
+Wired fakes are network namespaces on the host bridge. Depending on their
+profile they take a real DHCP lease from dnsmasq or use a fixed address, and
+they ping the router every 5 s (quiet ones every 10 min), so the router's
+neighbour table sees them. Wi-Fi fakes are station interfaces
 on virtual radios inside the VM. `mac80211_hwsim` must run in the guest
 kernel, which is why this is a VM and not a container. The stations really
 associate with hostapd, so `get_clients` returns real data.
@@ -109,6 +117,7 @@ associate with hostapd, so `get_clients` returns real data.
 ./real_test/lab.sh fakes list              # the fleet (no root needed)
 ./real_test/lab.sh fakes up all            # or: wired | wifi | <name>
 ./real_test/lab.sh fakes down iphone --hard
+./real_test/lab.sh fakes sleep desktop     # wired only; `fakes up desktop` wakes it
 ./real_test/lab.sh fakes wait 60           # until all Wi-Fi fakes that are up have associated
 ./real_test/lab.sh fakes status            # host view, hostapd associations, leases, neighbours
 ./real_test/lab.sh fakes churn 20 30       # every 20 s toggle a random "mobile" device, 30 rounds
@@ -116,12 +125,33 @@ associate with hostapd, so `get_clients` returns real data.
 
 `lab.sh fakes ...` runs `sudo real_test/fakedevs.sh ...`. The default fleet:
 
-| Name | Medium | Role |
+| Name | Medium | Role | Profile |
+|---|---|---|---|
+| nas, hue-bridge, raspberrypi, sonos-wired | wired | static | `dhcp` |
+| desktop | wired | mobile | `dhcp` |
+| printer | wired | static | `fixed-ip` |
+| homeserver | wired | static | `fixed-ip-named` |
+| ipcam | wired | static | `dhcp-noname` |
+| tv | wired | static | `dhcp,quiet` |
+| iphone, android, laptop | wifi | mobile | – |
+| esp32-sensor, nest-thermostat | wifi | static | – |
+
+The profiles cover what a slightly technical home network has. They apply to
+wired fakes only:
+
+| Profile | Device does | Router sees |
 |---|---|---|
-| nas, hue-bridge, raspberrypi, sonos-wired | wired | static |
-| desktop | wired | mobile |
-| iphone, android, laptop | wifi | mobile |
-| esp32-sensor, nest-thermostat | wifi | static |
+| `dhcp` | takes a lease and sends its hostname | lease, address, name |
+| `dhcp-noname` | takes a lease without a hostname, like many IoT devices | lease and address, no name |
+| `fixed-ip` | uses an address set on the device, below the DHCP pool (`.50+`) | address from the neighbour table only |
+| `fixed-ip-named` | same, and `up` adds an entry under *DHCP and DNS > Hostnames* (`config domain`) | address, and a name from that entry |
+| `…,quiet` | pings the router every 10 min instead of every 5 s | neighbour entry `STALE` most of the time, while the device is there |
+
+`sleep` takes a wired fake's link down without removing it: it keeps its
+address and lease, stops answering, and the router's neighbour entry goes
+`STALE`, then `FAILED` once the router probes it. That is a PC that went to
+sleep, as opposed to `down`, which unplugs it. `churn` puts wired devices to
+sleep in a third of their departures.
 
 To change the fleet, edit the `DEVICES` table at the top of `fakedevs.sh`.
 The script supports up to 7 Wi-Fi fakes, one per spare radio. After changing
@@ -135,6 +165,10 @@ it to disappear:
   or a neighbour entry exists. This is the behaviour of a real router.
 - `down --hard` also deletes the device's neighbour entry, so ARP-based
   presence drops at once instead of after ARP expiry.
+- `sleep` changes nothing on the router at first: lease, hint and neighbour
+  entry stay, and only the neighbour state shows that the device is gone.
+- A *Hostnames* entry stays after its device leaves, like any router config.
+  `cleanup` removes it.
 - Wi-Fi fakes have no IP address, because the station interfaces are not
   attached to a network. They show up in `hostapd.* get_clients`. They are
   missing from the leases. They do appear in `getHostHints`, but with no name
