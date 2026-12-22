@@ -2,7 +2,7 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.6.0 — 2026-12-22
 
 - `PresentClient.hostname`: the DHCP lease hostname, else the host-hint
   name, from the data `get_presence()` already fetches. Without `luci-rpc`
