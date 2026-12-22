@@ -74,7 +74,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: shellcheck
         run: |
-          sc() { docker run --rm -v "$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:stable -S warning "$@"; }
+          sc() { docker run --rm -v "$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:v0.12.0 -S warning "$@"; }
           sc openwrt/build.sh openwrt/rpcd-acl-aioubus/files/rpcd-acl-aioubus.defaults \
             real_test/lab.sh real_test/fakedevs.sh
           sc --shell=sh openwrt/setup.sh

@@ -133,7 +133,7 @@ rssh() {
 need_root() { [[ $EUID -eq 0 ]] || die "run as root (sudo $0 ...)"; }
 
 dhcp_client() {
-  if command -v busybox >/dev/null && busybox --list | grep -qx udhcpc; then echo udhcpc
+  if command -v busybox >/dev/null && grep -qx udhcpc < <(busybox --list); then echo udhcpc
   elif command -v dhclient >/dev/null; then echo dhclient
   else echo none
   fi
@@ -164,7 +164,7 @@ lan_up() {
   addressing="$(addressing_of "$name")"
 
   if lan_is_asleep "$name"; then lan_wake "$name"; return; fi
-  if ip netns list | grep -qw "$ns"; then log "$name already up"; return; fi
+  if grep -qw "$ns" < <(ip netns list); then log "$name already up"; return; fi
 
   ip netns add "$ns"
   ip link add "$veth" type veth peer name eth0 netns "$ns"
@@ -237,7 +237,7 @@ name_on_router() { # name ip: a LuCI "Hostnames" entry, which dnsmasq serves for
 # once the router probes it.
 lan_sleep() {
   local name="$1"
-  ip netns list | grep -qw "fd-$name" || { log "$name is not up"; return; }
+  grep -qw "fd-$name" < <(ip netns list) || { log "$name is not up"; return; }
   lan_is_asleep "$name" && return
   stop_keepalive "$name"
   ip -n "fd-$name" link set eth0 down
@@ -266,7 +266,7 @@ lan_down() {
   [[ -f "$STATE_DIR/$name.dhclient.pid" ]] && kill "$(cat "$STATE_DIR/$name.dhclient.pid")" 2>/dev/null
   rm -f "$STATE_DIR/$name".dhclient.* "$STATE_DIR/$name.leases"
 
-  if ip netns list | grep -qw "$ns"; then
+  if grep -qw "$ns" < <(ip netns list); then
     ip netns pids "$ns" 2>/dev/null | xargs -r kill 2>/dev/null
     ip netns del "$ns"     # takes the veth pair with it
   fi
@@ -278,7 +278,7 @@ lan_down() {
   log "DOWN  lan  $name  $mac$([[ $hard == 1 ]] && echo '  (neighbour flushed)')"
 }
 
-lan_is_up() { ip netns list | grep -qw "fd-$1" && ! lan_is_asleep "$1"; }
+lan_is_up() { grep -qw "fd-$1" < <(ip netns list) && ! lan_is_asleep "$1"; }
 
 # ---------------------------------------------------------------------------
 # Wi-Fi devices (station interfaces on hwsim radios inside the VM)
