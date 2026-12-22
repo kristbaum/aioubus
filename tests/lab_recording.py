@@ -9,8 +9,10 @@ the client sent and the raw bodies the router answered, plus the
 
 Session tokens are replaced with placeholders and passwords are redacted.
 The MAC addresses and names in the lab recordings belong to the lab's fake
-devices (``real_test/fakedevs.sh``); don't record a real network without
-anonymising it first.
+devices (``real_test/fakedevs.sh``). The CPU and machine names the router
+reports (the host's, under QEMU) are replaced with ``Example CPU`` and
+``Example Board X1``, as in the other fixtures. Don't record a real
+network without anonymising it first.
 """
 
 import json
@@ -26,6 +28,23 @@ from lab_scenarios import Expect
 
 _SID_RE = re.compile(r"[0-9a-f]{32}")
 NULL_SID = "0" * 32
+# The board as the router reports it: under QEMU, the host's CPU and machine.
+_BOARD = (
+    (re.compile(r'"system":"[^"]*"'), '"system":"Example CPU"'),
+    (re.compile(r'"model":"[^"]*"'), '"model":"Example Board X1"'),
+    (re.compile(r'"board_name":"[^"]*"'), '"board_name":"example-board-x1"'),
+    (
+        re.compile(r'"model":\{"id":"[^"]*","name":"[^"]*"\}'),
+        '"model":{"id":"example-board-x1","name":"Example Board X1"}',
+    ),
+)
+
+
+def anonymise(text: str) -> str:
+    """Replace the board's CPU and model names in a raw response body."""
+    for pattern, replacement in _BOARD:
+        text = pattern.sub(replacement, text)
+    return text
 
 
 def request_key(request: Any) -> str:
@@ -79,7 +98,7 @@ class Recorder:
                 raw, text = raw.replace(real, fake), text.replace(real, fake)
             for secret in secrets:
                 raw, text = raw.replace(secret, "<redacted>"), text.replace(secret, "<redacted>")
-            out.append({"request": json.loads(raw), "body": text})
+            out.append({"request": json.loads(raw), "body": anonymise(text)})
         return out
 
 

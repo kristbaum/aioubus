@@ -55,7 +55,7 @@
       {}
      ]
     },
-    "body": "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":[0,{\"00:0E:58:A1:00:04\":{\"ipaddrs\":[\"192.168.77.147\"],\"ip6addrs\":[]},\"00:11:32:A1:00:01\":{\"ipaddrs\":[\"192.168.77.121\"],\"ip6addrs\":[]},\"00:17:88:A1:00:02\":{\"ipaddrs\":[\"192.168.77.242\"],\"ip6addrs\":[]},\"00:80:77:A1:00:06\":{\"ipaddrs\":[\"192.168.77.55\"],\"ip6addrs\":[\"fe80::280:77ff:fea1:6\"]},\"02:00:00:A1:00:05\":{\"ipaddrs\":[\"192.168.77.122\"],\"ip6addrs\":[]},\"02:00:00:A1:00:07\":{\"ipaddrs\":[\"192.168.77.56\"],\"ip6addrs\":[\"fe80::ff:fea1:7\"],\"name\":\"homeserver.lan\"},\"02:00:00:B2:00:03\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::ff:feb2:3\"]},\"02:5A:3C:B2:00:02\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::5a:3cff:feb2:2\"]},\"18:B4:30:B2:00:05\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::1ab4:30ff:feb2:5\"]},\"24:0A:C4:B2:00:04\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::260a:c4ff:feb2:4\"]},\"52:54:00:77:00:01\":{\"ipaddrs\":[\"192.168.77.1\"],\"ip6addrs\":[\"fe80::5054:ff:fe77:1\"],\"name\":\"OpenWrt.lan\"},\"52:54:00:77:00:02\":{\"ipaddrs\":[\"10.0.2.15\"],\"ip6addrs\":[\"fe80::5054:ff:fe77:2\"]},\"52:55:0A:00:02:02\":{\"ipaddrs\":[\"10.0.2.2\"],\"ip6addrs\":[]},\"52:55:0A:00:02:03\":{\"ipaddrs\":[\"10.0.2.3\"],\"ip6addrs\":[]},\"52:56:00:00:00:02\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::2\"]},\"9C:8E:CD:A1:00:08\":{\"ipaddrs\":[\"192.168.77.134\"],\"ip6addrs\":[]},\"A8:23:FE:A1:00:09\":{\"ipaddrs\":[\"192.168.77.213\"],\"ip6addrs\":[]},\"DC:A6:32:A1:00:03\":{\"ipaddrs\":[\"192.168.77.140\"],\"ip6addrs\":[]},\"F0:18:98:B2:00:01\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::f218:98ff:feb2:1\"]},\"FA:F7:CE:31:0D:33\":{\"ipaddrs\":[\"192.168.77.2\"],\"ip6addrs\":[]}}]}"
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":[0,{\"00:0E:58:A1:00:04\":{\"ipaddrs\":[\"192.168.77.147\"],\"ip6addrs\":[],\"name\":\"sonos-wired.lan\"},\"00:11:32:A1:00:01\":{\"ipaddrs\":[\"192.168.77.121\"],\"ip6addrs\":[],\"name\":\"nas.lan\"},\"00:17:88:A1:00:02\":{\"ipaddrs\":[\"192.168.77.242\"],\"ip6addrs\":[],\"name\":\"hue-bridge.lan\"},\"00:80:77:A1:00:06\":{\"ipaddrs\":[\"192.168.77.55\"],\"ip6addrs\":[\"fe80::280:77ff:fea1:6\"]},\"02:00:00:A1:00:05\":{\"ipaddrs\":[\"192.168.77.122\"],\"ip6addrs\":[],\"name\":\"desktop.lan\"},\"02:00:00:A1:00:07\":{\"ipaddrs\":[\"192.168.77.56\"],\"ip6addrs\":[\"fe80::ff:fea1:7\"],\"name\":\"homeserver.lan\"},\"02:00:00:B2:00:03\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::ff:feb2:3\"]},\"02:5A:3C:B2:00:02\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::5a:3cff:feb2:2\"]},\"18:B4:30:B2:00:05\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::1ab4:30ff:feb2:5\"]},\"24:0A:C4:B2:00:04\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::260a:c4ff:feb2:4\"]},\"52:54:00:77:00:01\":{\"ipaddrs\":[\"192.168.77.1\"],\"ip6addrs\":[\"fe80::5054:ff:fe77:1\"],\"name\":\"OpenWrt.lan\"},\"52:54:00:77:00:02\":{\"ipaddrs\":[\"10.0.2.15\"],\"ip6addrs\":[\"fe80::5054:ff:fe77:2\"]},\"52:55:0A:00:02:02\":{\"ipaddrs\":[\"10.0.2.2\"],\"ip6addrs\":[]},\"52:55:0A:00:02:03\":{\"ipaddrs\":[\"10.0.2.3\"],\"ip6addrs\":[]},\"52:56:00:00:00:02\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::2\"]},\"9C:8E:CD:A1:00:08\":{\"ipaddrs\":[\"192.168.77.134\"],\"ip6addrs\":[]},\"A8:23:FE:A1:00:09\":{\"ipaddrs\":[\"192.168.77.213\"],\"ip6addrs\":[],\"name\":\"tv.lan\"},\"DC:A6:32:A1:00:03\":{\"ipaddrs\":[\"192.168.77.140\"],\"ip6addrs\":[],\"name\":\"raspberrypi.lan\"},\"F0:18:98:B2:00:01\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::f218:98ff:feb2:1\"]},\"FA:F7:CE:31:0D:33\":{\"ipaddrs\":[\"192.168.77.2\"],\"ip6addrs\":[]}}]}"
    },
    {
     "request": {
@@ -69,7 +69,7 @@
       {}
      ]
     },
-    "body": "{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":[0,{\"kernel\":\"6.12.122\",\"hostname\":\"OpenWrt\",\"system\":\"AMD Ryzen 3 3100 4-Core Processor\",\"model\":\"QEMU Ubuntu 26.04 PC (i440FX + PIIX, 1996)\",\"board_name\":\"qemu-ubuntu-26-04-pc-i440fx-piix-1996\",\"rootfs_type\":\"ext4\",\"release\":{\"distribution\":\"OpenWrt\",\"version\":\"25.12.7\",\"firmware_url\":\"https://downloads.openwrt.org/\",\"revision\":\"r33553-be3d18fc70\",\"target\":\"x86/64\",\"description\":\"OpenWrt 25.12.7 r33553-be3d18fc70\",\"builddate\":\"1797698925\"}}]}"
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":[0,{\"kernel\":\"6.12.122\",\"hostname\":\"OpenWrt\",\"system\":\"Example CPU\",\"model\":\"Example Board X1\",\"board_name\":\"example-board-x1\",\"rootfs_type\":\"ext4\",\"release\":{\"distribution\":\"OpenWrt\",\"version\":\"25.12.7\",\"firmware_url\":\"https://downloads.openwrt.org/\",\"revision\":\"r33553-be3d18fc70\",\"target\":\"x86/64\",\"description\":\"OpenWrt 25.12.7 r33553-be3d18fc70\",\"builddate\":\"1797698925\"}}]}"
    },
    {
     "request": {
@@ -102,7 +102,7 @@
       }
      ]
     },
-    "body": "{\"jsonrpc\":\"2.0\",\"id\":5,\"result\":[0,{\"data\":\"\"}]}"
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":5,\"result\":[0,{\"data\":\"1797974018 a8:23:fe:a1:00:09 192.168.77.213 tv 01:a8:23:fe:a1:00:09\\n1797974018 9c:8e:cd:a1:00:08 192.168.77.134 * 01:9c:8e:cd:a1:00:08\\n1797974013 02:00:00:a1:00:05 192.168.77.122 desktop 01:02:00:00:a1:00:05\\n1797974010 00:0e:58:a1:00:04 192.168.77.147 sonos-wired 01:00:0e:58:a1:00:04\\n1797974007 dc:a6:32:a1:00:03 192.168.77.140 raspberrypi 01:dc:a6:32:a1:00:03\\n1797974003 00:17:88:a1:00:02 192.168.77.242 hue-bridge 01:00:17:88:a1:00:02\\n1797974000 00:11:32:a1:00:01 192.168.77.121 nas 01:00:11:32:a1:00:01\\n\"}]}"
    },
    {
     "request": {
@@ -191,6 +191,388 @@
      ]
     },
     "body": "{\"jsonrpc\":\"2.0\",\"id\":10,\"result\":[6]}"
+   }
+  ],
+  "restricted_acl_presence": [
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000000",
+      "session",
+      "login",
+      {
+       "username": "hass",
+       "password": "<redacted>"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":[0,{\"ubus_rpc_session\":\"00000000000000000000000000000001\",\"timeout\":300,\"expires\":300,\"acls\":{\"access-group\":{\"aioubus\":[\"read\"]},\"file\":{\"/sbin/ip -4 neigh show\":[\"exec\"],\"/tmp/dhcp.leases\":[\"read\"],\"/usr/bin/arp-scan\":[\"exec\"]},\"ubus\":{\"dhcp\":[\"ipv4leases\"],\"file\":[\"read\",\"exec\"],\"hostapd.*\":[\"get_clients\"],\"iwinfo\":[\"assoclist\"],\"luci-rpc\":[\"getHostHints\",\"getDHCPLeases\",\"getWirelessDevices\",\"getNetworkDevices\",\"getBoardJSON\"],\"system\":[\"board\"],\"uci\":[\"get\"]},\"uci\":{\"dhcp\":[\"read\"],\"firewall\":[\"read\"],\"wireless\":[\"read\"]}},\"data\":{\"username\":\"hass\"}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "luci-rpc",
+      "getWirelessDevices",
+      {}
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":[0,{\"radio0\":{\"up\":true,\"pending\":false,\"autostart\":true,\"disabled\":false,\"retry_setup_failed\":false,\"config\":{\"disabled\":false,\"type\":\"mac80211\",\"band\":\"2g\",\"channel\":\"1\",\"country\":\"US\",\"htmode\":\"HT20\",\"path\":\"virtual/mac80211_hwsim/hwsim0\"},\"interfaces\":[{\"section\":\"default_radio0\",\"config\":{\"network\":[\"lan\"],\"device\":[\"radio0\"],\"mode\":\"ap\",\"disabled\":false,\"encryption\":\"psk2\",\"key\":\"testtest\",\"ssid\":\"testnet\",\"radios\":[]},\"ifname\":\"phy0-ap0\",\"vlans\":[],\"stations\":[],\"iwinfo\":{\"signal\":-20,\"noise\":0,\"channel\":1,\"country\":\"US\",\"phy\":\"phy0\",\"txpower\":30,\"frequency\":2412,\"hwmodes\":[\"b\",\"g\",\"n\",\"ac\",\"ax\",\"be\"],\"hwmodes_text\":\"ac/ax/b/be/g/n\",\"htmodes\":[\"HT20\",\"HT40\",\"VHT20\",\"VHT40\",\"VHT80\",\"VHT80+80\",\"VHT160\",\"HE20\",\"HE40\",\"HE80\",\"HE80+80\",\"HE160\",\"EHT20\",\"EHT40\",\"EHT80\",\"EHT80+80\",\"EHT160\",\"EHT320\"],\"quality\":70,\"quality_max\":70,\"bitrate\":1000,\"mode\":\"Master\",\"ssid\":\"testnet\",\"bssid\":\"02:00:00:00:00:00\",\"encryption\":{\"enabled\":true,\"wpa\":[2],\"authentication\":[\"psk\"],\"ciphers\":[\"ccmp\"]}}}],\"iwinfo\":{\"signal\":-20,\"noise\":0,\"channel\":1,\"country\":\"US\",\"phy\":\"phy0\",\"txpower\":30,\"frequency\":2412,\"hwmodes\":[\"b\",\"g\",\"n\",\"ac\",\"ax\",\"be\"],\"hwmodes_text\":\"ac/ax/b/be/g/n\",\"htmodes\":[\"HT20\",\"HT40\",\"VHT20\",\"VHT40\",\"VHT80\",\"VHT80+80\",\"VHT160\",\"HE20\",\"HE40\",\"HE80\",\"HE80+80\",\"HE160\",\"EHT20\",\"EHT40\",\"EHT80\",\"EHT80+80\",\"EHT160\",\"EHT320\"]}},\"radio1\":{\"up\":true,\"pending\":false,\"autostart\":true,\"disabled\":false,\"retry_setup_failed\":false,\"config\":{\"disabled\":false,\"type\":\"mac80211\",\"band\":\"2g\",\"channel\":\"1\",\"country\":\"US\",\"htmode\":\"HT20\",\"path\":\"virtual/mac80211_hwsim/hwsim1\"},\"interfaces\":[{\"section\":\"fake_iphone\",\"config\":{\"device\":[\"radio1\"],\"mode\":\"sta\",\"encryption\":\"psk2\",\"key\":\"testtest\",\"macaddr\":\"f0:18:98:b2:00:01\",\"ssid\":\"testnet\",\"radios\":[]},\"ifname\":\"phy1-sta0\",\"vlans\":[],\"stations\":[],\"iwinfo\":{\"signal\":-20,\"noise\":-92,\"channel\":1,\"country\":\"US\",\"phy\":\"phy1\",\"txpower\":30,\"frequency\":2412,\"hwmodes\":[\"b\",\"g\",\"n\",\"ac\",\"ax\",\"be\"],\"hwmodes_text\":\"ac/ax/b/be/g/n\",\"htmodes\":[\"HT20\",\"HT40\",\"VHT20\",\"VHT40\",\"VHT80\",\"VHT80+80\",\"VHT160\",\"HE20\",\"HE40\",\"HE80\",\"HE80+80\",\"HE160\",\"EHT20\",\"EHT40\",\"EHT80\",\"EHT80+80\",\"EHT160\",\"EHT320\"],\"quality\":70,\"quality_max\":70,\"bitrate\":19500,\"mode\":\"Client\",\"ssid\":\"testnet\",\"bssid\":\"F0:18:98:B2:00:01\",\"encryption\":{\"enabled\":true,\"wpa\":[2],\"authentication\":[\"psk\"],\"ciphers\":[\"ccmp\"]}}}],\"iwinfo\":{\"signal\":-20,\"noise\":-92,\"channel\":1,\"country\":\"US\",\"phy\":\"phy1\",\"txpower\":30,\"frequency\":2412,\"hwmodes\":[\"b\",\"g\",\"n\",\"ac\",\"ax\",\"be\"],\"hwmodes_text\":\"ac/ax/b/be/g/n\",\"htmodes\":[\"HT20\",\"HT40\",\"VHT20\",\"VHT40\",\"VHT80\",\"VHT80+80\",\"VHT160\",\"HE20\",\"HE40\",\"HE80\",\"HE80+80\",\"HE160\",\"EHT20\",\"EHT40\",\"EHT80\",\"EHT80+80\",\"EHT160\",\"EHT320\"]}},\"radio2\":{\"up\":true,\"pending\":false,\"autostart\":true,\"disabled\":false,\"retry_setup_failed\":false,\"config\":{\"disabled\":false,\"type\":\"mac80211\",\"band\":\"2g\",\"channel\":\"1\",\"country\":\"US\",\"htmode\":\"HT20\",\"path\":\"virtual/mac80211_hwsim/hwsim2\"},\"interfaces\":[{\"section\":\"fake_android\",\"config\":{\"device\":[\"radio2\"],\"mode\":\"sta\",\"encryption\":\"psk2\",\"key\":\"testtest\",\"macaddr\":\"02:5a:3c:b2:00:02\",\"ssid\":\"testnet\",\"radios\":[]},\"ifname\":\"phy2-sta0\",\"vlans\":[],\"stations\":[],\"iwinfo\":{\"signal\":-20,\"noise\":-92,\"channel\":1,\"country\":\"US\",\"phy\":\"phy2\",\"txpower\":30,\"frequency\":2412,\"hwmodes\":[\"b\",\"g\",\"n\",\"ac\",\"ax\",\"be\"],\"hwmodes_text\":\"ac/ax/b/be/g/n\",\"htmodes\":[\"HT20\",\"HT40\",\"VHT20\",\"VHT40\",\"VHT80\",\"VHT80+80\",\"VHT160\",\"HE20\",\"HE40\",\"HE80\",\"HE80+80\",\"HE160\",\"EHT20\",\"EHT40\",\"EHT80\",\"EHT80+80\",\"EHT160\",\"EHT320\"],\"quality\":70,\"quality_max\":70,\"bitrate\":13000,\"mode\":\"Client\",\"ssid\":\"testnet\",\"bssid\":\"02:5A:3C:B2:00:02\",\"encryption\":{\"enabled\":true,\"wpa\":[2],\"authentication\":[\"psk\"],\"ciphers\":[\"ccmp\"]}}}],\"iwinfo\":{\"signal\":-20,\"noise\":-92,\"channel\":1,\"country\":\"US\",\"phy\":\"phy2\",\"txpower\":30,\"frequency\":2412,\"hwmodes\":[\"b\",\"g\",\"n\",\"ac\",\"ax\",\"be\"],\"hwmodes_text\":\"ac/ax/b/be/g/n\",\"htmodes\":[\"HT20\",\"HT40\",\"VHT20\",\"VHT40\",\"VHT80\",\"VHT80+80\",\"VHT160\",\"HE20\",\"HE40\",\"HE80\",\"HE80+80\",\"HE160\",\"EHT20\",\"EHT40\",\"EHT80\",\"EHT80+80\",\"EHT160\",\"EHT320\"]}},\"radio3\":{\"up\":true,\"pending\":false,\"autostart\":true,\"disabled\":false,\"retry_setup_failed\":false,\"config\":{\"disabled\":false,\"type\":\"mac80211\",\"band\":\"2g\",\"channel\":\"1\",\"country\":\"US\",\"htmode\":\"HT20\",\"path\":\"virtual/mac80211_hwsim/hwsim3\"},\"interfaces\":[{\"section\":\"fake_laptop\",\"config\":{\"device\":[\"radio3\"],\"mode\":\"sta\",\"encryption\":\"psk2\",\"key\":\"testtest\",\"macaddr\":\"02:00:00:b2:00:03\",\"ssid\":\"testnet\",\"radios\":[]},\"ifname\":\"phy3-sta0\",\"vlans\":[],\"stations\":[],\"iwinfo\":{\"signal\":-20,\"noise\":-92,\"channel\":1,\"country\":\"US\",\"phy\":\"phy3\",\"txpower\":30,\"frequency\":2412,\"hwmodes\":[\"b\",\"g\",\"n\",\"ac\",\"ax\",\"be\"],\"hwmodes_text\":\"ac/ax/b/be/g/n\",\"htmodes\":[\"HT20\",\"HT40\",\"VHT20\",\"VHT40\",\"VHT80\",\"VHT80+80\",\"VHT160\",\"HE20\",\"HE40\",\"HE80\",\"HE80+80\",\"HE160\",\"EHT20\",\"EHT40\",\"EHT80\",\"EHT80+80\",\"EHT160\",\"EHT320\"],\"quality\":70,\"quality_max\":70,\"bitrate\":14400,\"mode\":\"Client\",\"ssid\":\"testnet\",\"bssid\":\"02:00:00:B2:00:03\",\"encryption\":{\"enabled\":true,\"wpa\":[2],\"authentication\":[\"psk\"],\"ciphers\":[\"ccmp\"]}}}],\"iwinfo\":{\"signal\":-20,\"noise\":-92,\"channel\":1,\"country\":\"US\",\"phy\":\"phy3\",\"txpower\":30,\"frequency\":2412,\"hwmodes\":[\"b\",\"g\",\"n\",\"ac\",\"ax\",\"be\"],\"hwmodes_text\":\"ac/ax/b/be/g/n\",\"htmodes\":[\"HT20\",\"HT40\",\"VHT20\",\"VHT40\",\"VHT80\",\"VHT80+80\",\"VHT160\",\"HE20\",\"HE40\",\"HE80\",\"HE80+80\",\"HE160\",\"EHT20\",\"EHT40\",\"EHT80\",\"EHT80+80\",\"EHT160\",\"EHT320\"]}},\"radio4\":{\"up\":true,\"pending\":false,\"autostart\":true,\"disabled\":false,\"retry_setup_failed\":false,\"config\":{\"disabled\":false,\"type\":\"mac80211\",\"band\":\"2g\",\"channel\":\"1\",\"country\":\"US\",\"htmode\":\"HT20\",\"path\":\"virtual/mac80211_hwsim/hwsim4\"},\"interfaces\":[{\"section\":\"fake_esp32_sensor\",\"config\":{\"device\":[\"radio4\"],\"mode\":\"sta\",\"encryption\":\"psk2\",\"key\":\"testtest\",\"macaddr\":\"24:0a:c4:b2:00:04\",\"ssid\":\"testnet\",\"radios\":[]},\"ifname\":\"phy4-sta0\",\"vlans\":[],\"stations\":[],\"iwinfo\":{\"signal\":-20,\"noise\":-92,\"channel\":1,\"country\":\"US\",\"phy\":\"phy4\",\"txpower\":30,\"frequency\":2412,\"hwmodes\":[\"b\",\"g\",\"n\",\"ac\",\"ax\",\"be\"],\"hwmodes_text\":\"ac/ax/b/be/g/n\",\"htmodes\":[\"HT20\",\"HT40\",\"VHT20\",\"VHT40\",\"VHT80\",\"VHT80+80\",\"VHT160\",\"HE20\",\"HE40\",\"HE80\",\"HE80+80\",\"HE160\",\"EHT20\",\"EHT40\",\"EHT80\",\"EHT80+80\",\"EHT160\",\"EHT320\"],\"quality\":70,\"quality_max\":70,\"bitrate\":14400,\"mode\":\"Client\",\"ssid\":\"testnet\",\"bssid\":\"24:0A:C4:B2:00:04\",\"encryption\":{\"enabled\":true,\"wpa\":[2],\"authentication\":[\"psk\"],\"ciphers\":[\"ccmp\"]}}}],\"iwinfo\":{\"signal\":-20,\"noise\":-92,\"channel\":1,\"country\":\"US\",\"phy\":\"phy4\",\"txpower\":30,\"frequency\":2412,\"hwmodes\":[\"b\",\"g\",\"n\",\"ac\",\"ax\",\"be\"],\"hwmodes_text\":\"ac/ax/b/be/g/n\",\"htmodes\":[\"HT20\",\"HT40\",\"VHT20\",\"VHT40\",\"VHT80\",\"VHT80+80\",\"VHT160\",\"HE20\",\"HE40\",\"HE80\",\"HE80+80\",\"HE160\",\"EHT20\",\"EHT40\",\"EHT80\",\"EHT80+80\",\"EHT160\",\"EHT320\"]}},\"radio5\":{\"up\":true,\"pending\":false,\"autostart\":true,\"disabled\":false,\"retry_setup_failed\":false,\"config\":{\"disabled\":false,\"type\":\"mac80211\",\"band\":\"2g\",\"channel\":\"1\",\"country\":\"US\",\"htmode\":\"HT20\",\"path\":\"virtual/mac80211_hwsim/hwsim5\"},\"interfaces\":[{\"section\":\"fake_nest_thermostat\",\"config\":{\"device\":[\"radio5\"],\"mode\":\"sta\",\"encryption\":\"psk2\",\"key\":\"testtest\",\"macaddr\":\"18:b4:30:b2:00:05\",\"ssid\":\"testnet\",\"radios\":[]},\"ifname\":\"phy5-sta0\",\"vlans\":[],\"stations\":[],\"iwinfo\":{\"signal\":-20,\"noise\":-92,\"channel\":1,\"country\":\"US\",\"phy\":\"phy5\",\"txpower\":30,\"frequency\":2412,\"hwmodes\":[\"b\",\"g\",\"n\",\"ac\",\"ax\",\"be\"],\"hwmodes_text\":\"ac/ax/b/be/g/n\",\"htmodes\":[\"HT20\",\"HT40\",\"VHT20\",\"VHT40\",\"VHT80\",\"VHT80+80\",\"VHT160\",\"HE20\",\"HE40\",\"HE80\",\"HE80+80\",\"HE160\",\"EHT20\",\"EHT40\",\"EHT80\",\"EHT80+80\",\"EHT160\",\"EHT320\"],\"quality\":70,\"quality_max\":70,\"bitrate\":14400,\"mode\":\"Client\",\"ssid\":\"testnet\",\"bssid\":\"18:B4:30:B2:00:05\",\"encryption\":{\"enabled\":true,\"wpa\":[2],\"authentication\":[\"psk\"],\"ciphers\":[\"ccmp\"]}}}],\"iwinfo\":{\"signal\":-20,\"noise\":-92,\"channel\":1,\"country\":\"US\",\"phy\":\"phy5\",\"txpower\":30,\"frequency\":2412,\"hwmodes\":[\"b\",\"g\",\"n\",\"ac\",\"ax\",\"be\"],\"hwmodes_text\":\"ac/ax/b/be/g/n\",\"htmodes\":[\"HT20\",\"HT40\",\"VHT20\",\"VHT40\",\"VHT80\",\"VHT80+80\",\"VHT160\",\"HE20\",\"HE40\",\"HE80\",\"HE80+80\",\"HE160\",\"EHT20\",\"EHT40\",\"EHT80\",\"EHT80+80\",\"EHT160\",\"EHT320\"]}},\"radio6\":{\"up\":true,\"pending\":false,\"autostart\":true,\"disabled\":true,\"retry_setup_failed\":false,\"config\":{\"disabled\":true,\"type\":\"mac80211\",\"band\":\"2g\",\"channel\":\"1\",\"country\":\"US\",\"htmode\":\"HT20\",\"path\":\"virtual/mac80211_hwsim/hwsim6\"},\"interfaces\":[],\"iwinfo\":{\"country\":\"US\",\"phy\":\"phy6\",\"hwmodes\":[\"b\",\"g\",\"n\",\"ac\",\"ax\",\"be\"],\"hwmodes_text\":\"ac/ax/b/be/g/n\",\"htmodes\":[\"HT20\",\"HT40\",\"VHT20\",\"VHT40\",\"VHT80\",\"VHT80+80\",\"VHT160\",\"HE20\",\"HE40\",\"HE80\",\"HE80+80\",\"HE160\",\"EHT20\",\"EHT40\",\"EHT80\",\"EHT80+80\",\"EHT160\",\"EHT320\"]}},\"radio7\":{\"up\":true,\"pending\":false,\"autostart\":true,\"disabled\":true,\"retry_setup_failed\":false,\"config\":{\"disabled\":true,\"type\":\"mac80211\",\"band\":\"2g\",\"channel\":\"1\",\"country\":\"US\",\"htmode\":\"HT20\",\"path\":\"virtual/mac80211_hwsim/hwsim7\"},\"interfaces\":[],\"iwinfo\":{\"country\":\"US\",\"phy\":\"phy7\",\"hwmodes\":[\"b\",\"g\",\"n\",\"ac\",\"ax\",\"be\"],\"hwmodes_text\":\"ac/ax/b/be/g/n\",\"htmodes\":[\"HT20\",\"HT40\",\"VHT20\",\"VHT40\",\"VHT80\",\"VHT80+80\",\"VHT160\",\"HE20\",\"HE40\",\"HE80\",\"HE80+80\",\"HE160\",\"EHT20\",\"EHT40\",\"EHT80\",\"EHT80+80\",\"EHT160\",\"EHT320\"]}}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 3,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "luci-rpc",
+      "getNetworkDevices",
+      {}
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":[0,{\"phy2-sta0\":{\"name\":\"phy2-sta0\",\"wireless\":true,\"up\":true,\"mtu\":1500,\"qlen\":1000,\"devtype\":\"wlan\",\"ipaddrs\":[],\"ip6addrs\":[{\"address\":\"fe80::5a:3cff:feb2:2\",\"netmask\":\"ffff:ffff:ffff:ffff::\"}],\"mac\":\"02:5A:3C:B2:00:02\",\"type\":1,\"ifindex\":14,\"stats\":{\"rx_bytes\":7422,\"tx_bytes\":1174,\"tx_errors\":0,\"rx_errors\":0,\"tx_packets\":9,\"rx_packets\":88,\"multicast\":0,\"collisions\":0,\"rx_dropped\":0,\"tx_dropped\":0},\"flags\":{\"up\":true,\"broadcast\":true,\"promisc\":false,\"loopback\":false,\"noarp\":false,\"multicast\":true,\"pointtopoint\":false},\"link\":{\"carrier\":true,\"changes\":2,\"up_count\":1,\"down_count\":1}},\"lo\":{\"name\":\"lo\",\"wireless\":false,\"up\":true,\"mtu\":65536,\"qlen\":1000,\"devtype\":\"ethernet\",\"ipaddrs\":[{\"address\":\"127.0.0.1\",\"netmask\":\"255.0.0.0\"}],\"ip6addrs\":[{\"address\":\"::1\",\"netmask\":\"ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff\"}],\"type\":772,\"ifindex\":1,\"stats\":{\"rx_bytes\":363650,\"tx_bytes\":363650,\"tx_errors\":0,\"rx_errors\":0,\"tx_packets\":4311,\"rx_packets\":4311,\"multicast\":0,\"collisions\":0,\"rx_dropped\":0,\"tx_dropped\":0},\"flags\":{\"up\":true,\"broadcast\":false,\"promisc\":false,\"loopback\":true,\"noarp\":false,\"multicast\":false,\"pointtopoint\":false},\"link\":{\"carrier\":true,\"changes\":0,\"up_count\":0,\"down_count\":0}},\"br-lan\":{\"name\":\"br-lan\",\"bridge\":true,\"ports\":[\"eth0\",\"phy0-ap0\"],\"id\":\"7fff.525400770001\",\"stp\":false,\"wireless\":false,\"up\":true,\"mtu\":1500,\"qlen\":1000,\"devtype\":\"bridge\",\"ipaddrs\":[{\"address\":\"192.168.77.1\",\"netmask\":\"255.255.255.0\",\"broadcast\":\"192.168.77.255\"}],\"ip6addrs\":[{\"address\":\"fdea:ddaf:1c87::1\",\"netmask\":\"ffff:ffff:ffff:fff0::\"},{\"address\":\"fe80::5054:ff:fe77:1\",\"netmask\":\"ffff:ffff:ffff:ffff::\"}],\"mac\":\"52:54:00:77:00:01\",\"type\":1,\"ifindex\":5,\"stats\":{\"rx_bytes\":4489695,\"tx_bytes\":8559296,\"tx_errors\":0,\"rx_errors\":0,\"tx_packets\":44894,\"rx_packets\":43938,\"multicast\":238,\"collisions\":0,\"rx_dropped\":0,\"tx_dropped\":3},\"flags\":{\"up\":true,\"broadcast\":true,\"promisc\":false,\"loopback\":false,\"noarp\":false,\"multicast\":true,\"pointtopoint\":false},\"link\":{\"speed\":-1,\"duplex\":\"unknown\",\"carrier\":true,\"changes\":2,\"up_count\":1,\"down_count\":1}},\"phy0-ap0\":{\"name\":\"phy0-ap0\",\"master\":\"br-lan\",\"wireless\":true,\"up\":true,\"mtu\":1500,\"qlen\":1000,\"devtype\":\"wlan\",\"ipaddrs\":[],\"ip6addrs\":[],\"mac\":\"02:00:00:00:00:00\",\"type\":1,\"ifindex\":7,\"stats\":{\"rx_bytes\":13090,\"tx_bytes\":103604,\"tx_errors\":0,\"rx_errors\":0,\"tx_packets\":1049,\"rx_packets\":315,\"multicast\":0,\"collisions\":0,\"rx_dropped\":0,\"tx_dropped\":0},\"flags\":{\"up\":true,\"broadcast\":true,\"promisc\":false,\"loopback\":false,\"noarp\":false,\"multicast\":true,\"pointtopoint\":false},\"link\":{\"carrier\":true,\"changes\":2,\"up_count\":1,\"down_count\":1}},\"phy1-sta0\":{\"name\":\"phy1-sta0\",\"wireless\":true,\"up\":true,\"mtu\":1500,\"qlen\":1000,\"devtype\":\"wlan\",\"ipaddrs\":[],\"ip6addrs\":[{\"address\":\"fe80::f218:98ff:feb2:1\",\"netmask\":\"ffff:ffff:ffff:ffff::\"}],\"mac\":\"F0:18:98:B2:00:01\",\"type\":1,\"ifindex\":13,\"stats\":{\"rx_bytes\":6158,\"tx_bytes\":1174,\"tx_errors\":0,\"rx_errors\":0,\"tx_packets\":9,\"rx_packets\":74,\"multicast\":0,\"collisions\":0,\"rx_dropped\":0,\"tx_dropped\":0},\"flags\":{\"up\":true,\"broadcast\":true,\"promisc\":false,\"loopback\":false,\"noarp\":false,\"multicast\":true,\"pointtopoint\":false},\"link\":{\"carrier\":true,\"changes\":2,\"up_count\":1,\"down_count\":1}},\"eth1\":{\"name\":\"eth1\",\"wireless\":false,\"up\":true,\"mtu\":1500,\"qlen\":1000,\"devtype\":\"ethernet\",\"ipaddrs\":[{\"address\":\"10.0.2.15\",\"netmask\":\"255.255.255.0\",\"broadcast\":\"10.0.2.255\"}],\"ip6addrs\":[{\"address\":\"fec0::5054:ff:fe77:2\",\"netmask\":\"ffff:ffff:ffff:ffff::\"},{\"address\":\"fe80::5054:ff:fe77:2\",\"netmask\":\"ffff:ffff:ffff:ffff::\"}],\"mac\":\"52:54:00:77:00:02\",\"type\":1,\"ifindex\":3,\"stats\":{\"rx_bytes\":23542149,\"tx_bytes\":315306,\"tx_errors\":0,\"rx_errors\":0,\"tx_packets\":4644,\"rx_packets\":17160,\"multicast\":0,\"collisions\":0,\"rx_dropped\":0,\"tx_dropped\":0},\"flags\":{\"up\":true,\"broadcast\":true,\"promisc\":false,\"loopback\":false,\"noarp\":false,\"multicast\":true,\"pointtopoint\":false},\"link\":{\"speed\":-1,\"duplex\":\"unknown\",\"carrier\":true,\"changes\":2,\"up_count\":1,\"down_count\":1}},\"phy5-sta0\":{\"name\":\"phy5-sta0\",\"wireless\":true,\"up\":true,\"mtu\":1500,\"qlen\":1000,\"devtype\":\"wlan\",\"ipaddrs\":[],\"ip6addrs\":[{\"address\":\"fe80::1ab4:30ff:feb2:5\",\"netmask\":\"ffff:ffff:ffff:ffff::\"}],\"mac\":\"18:B4:30:B2:00:05\",\"type\":1,\"ifindex\":17,\"stats\":{\"rx_bytes\":7402,\"tx_bytes\":1174,\"tx_errors\":0,\"rx_errors\":0,\"tx_packets\":9,\"rx_packets\":87,\"multicast\":0,\"collisions\":0,\"rx_dropped\":0,\"tx_dropped\":0},\"flags\":{\"up\":true,\"broadcast\":true,\"promisc\":false,\"loopback\":false,\"noarp\":false,\"multicast\":true,\"pointtopoint\":false},\"link\":{\"carrier\":true,\"changes\":2,\"up_count\":1,\"down_count\":1}},\"hwsim0\":{\"name\":\"hwsim0\",\"wireless\":false,\"up\":false,\"mtu\":1500,\"qlen\":1000,\"devtype\":\"ethernet\",\"ipaddrs\":[],\"ip6addrs\":[],\"type\":803,\"ifindex\":4,\"stats\":{\"rx_bytes\":0,\"tx_bytes\":0,\"tx_errors\":0,\"rx_errors\":0,\"tx_packets\":0,\"rx_packets\":0,\"multicast\":0,\"collisions\":0,\"rx_dropped\":0,\"tx_dropped\":0},\"flags\":{\"up\":false,\"broadcast\":true,\"promisc\":false,\"loopback\":false,\"noarp\":false,\"multicast\":true,\"pointtopoint\":false},\"link\":{\"carrier\":false,\"changes\":0,\"up_count\":0,\"down_count\":0}},\"phy4-sta0\":{\"name\":\"phy4-sta0\",\"wireless\":true,\"up\":true,\"mtu\":1500,\"qlen\":1000,\"devtype\":\"wlan\",\"ipaddrs\":[],\"ip6addrs\":[{\"address\":\"fe80::260a:c4ff:feb2:4\",\"netmask\":\"ffff:ffff:ffff:ffff::\"}],\"mac\":\"24:0A:C4:B2:00:04\",\"type\":1,\"ifindex\":16,\"stats\":{\"rx_bytes\":3574,\"tx_bytes\":1174,\"tx_errors\":0,\"rx_errors\":0,\"tx_packets\":9,\"rx_packets\":48,\"multicast\":0,\"collisions\":0,\"rx_dropped\":0,\"tx_dropped\":0},\"flags\":{\"up\":true,\"broadcast\":true,\"promisc\":false,\"loopback\":false,\"noarp\":false,\"multicast\":true,\"pointtopoint\":false},\"link\":{\"carrier\":true,\"changes\":2,\"up_count\":1,\"down_count\":1}},\"eth0\":{\"name\":\"eth0\",\"master\":\"br-lan\",\"wireless\":false,\"up\":true,\"mtu\":1500,\"qlen\":1000,\"devtype\":\"ethernet\",\"ipaddrs\":[],\"ip6addrs\":[],\"mac\":\"52:54:00:77:00:01\",\"type\":1,\"ifindex\":2,\"stats\":{\"rx_bytes\":5094718,\"tx_bytes\":8571644,\"tx_errors\":0,\"rx_errors\":0,\"tx_packets\":44984,\"rx_packets\":43641,\"multicast\":0,\"collisions\":0,\"rx_dropped\":0,\"tx_dropped\":0},\"flags\":{\"up\":true,\"broadcast\":true,\"promisc\":false,\"loopback\":false,\"noarp\":false,\"multicast\":true,\"pointtopoint\":false},\"link\":{\"speed\":-1,\"duplex\":\"unknown\",\"carrier\":true,\"changes\":4,\"up_count\":2,\"down_count\":2}},\"phy3-sta0\":{\"name\":\"phy3-sta0\",\"wireless\":true,\"up\":true,\"mtu\":1500,\"qlen\":1000,\"devtype\":\"wlan\",\"ipaddrs\":[],\"ip6addrs\":[{\"address\":\"fe80::ff:feb2:3\",\"netmask\":\"ffff:ffff:ffff:ffff::\"}],\"mac\":\"02:00:00:B2:00:03\",\"type\":1,\"ifindex\":15,\"stats\":{\"rx_bytes\":5918,\"tx_bytes\":1174,\"tx_errors\":0,\"rx_errors\":0,\"tx_packets\":9,\"rx_packets\":71,\"multicast\":0,\"collisions\":0,\"rx_dropped\":0,\"tx_dropped\":0},\"flags\":{\"up\":true,\"broadcast\":true,\"promisc\":false,\"loopback\":false,\"noarp\":false,\"multicast\":true,\"pointtopoint\":false},\"link\":{\"carrier\":true,\"changes\":2,\"up_count\":1,\"down_count\":1}}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 4,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "uci",
+      "get",
+      {
+       "config": "firewall",
+       "type": "zone"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":4,\"result\":[0,{\"values\":{\"cfg02dc81\":{\".anonymous\":true,\".type\":\"zone\",\".name\":\"cfg02dc81\",\".index\":1,\"name\":\"lan\",\"network\":[\"lan\"],\"input\":\"ACCEPT\",\"output\":\"ACCEPT\",\"forward\":\"ACCEPT\"},\"cfg03dc81\":{\".anonymous\":true,\".type\":\"zone\",\".name\":\"cfg03dc81\",\".index\":2,\"name\":\"wan\",\"network\":[\"wan\",\"wan6\"],\"input\":\"REJECT\",\"output\":\"ACCEPT\",\"forward\":\"DROP\",\"masq\":\"1\",\"mtu_fix\":\"1\"}}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 5,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "luci-rpc",
+      "getHostHints",
+      {}
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":5,\"result\":[0,{\"00:0E:58:A1:00:04\":{\"ipaddrs\":[\"192.168.77.147\"],\"ip6addrs\":[],\"name\":\"sonos-wired.lan\"},\"00:11:32:A1:00:01\":{\"ipaddrs\":[\"192.168.77.121\"],\"ip6addrs\":[],\"name\":\"nas.lan\"},\"00:17:88:A1:00:02\":{\"ipaddrs\":[\"192.168.77.242\"],\"ip6addrs\":[],\"name\":\"hue-bridge.lan\"},\"00:80:77:A1:00:06\":{\"ipaddrs\":[\"192.168.77.55\"],\"ip6addrs\":[\"fe80::280:77ff:fea1:6\"]},\"02:00:00:A1:00:05\":{\"ipaddrs\":[\"192.168.77.122\"],\"ip6addrs\":[],\"name\":\"desktop.lan\"},\"02:00:00:A1:00:07\":{\"ipaddrs\":[\"192.168.77.56\"],\"ip6addrs\":[\"fe80::ff:fea1:7\"],\"name\":\"homeserver.lan\"},\"02:00:00:B2:00:03\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::ff:feb2:3\"]},\"02:5A:3C:B2:00:02\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::5a:3cff:feb2:2\"]},\"18:B4:30:B2:00:05\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::1ab4:30ff:feb2:5\"]},\"24:0A:C4:B2:00:04\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::260a:c4ff:feb2:4\"]},\"52:54:00:77:00:01\":{\"ipaddrs\":[\"192.168.77.1\"],\"ip6addrs\":[\"fe80::5054:ff:fe77:1\"],\"name\":\"OpenWrt.lan\"},\"52:54:00:77:00:02\":{\"ipaddrs\":[\"10.0.2.15\"],\"ip6addrs\":[\"fe80::5054:ff:fe77:2\"]},\"52:55:0A:00:02:02\":{\"ipaddrs\":[\"10.0.2.2\"],\"ip6addrs\":[]},\"52:55:0A:00:02:03\":{\"ipaddrs\":[\"10.0.2.3\"],\"ip6addrs\":[]},\"52:56:00:00:00:02\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::2\"]},\"9C:8E:CD:A1:00:08\":{\"ipaddrs\":[\"192.168.77.134\"],\"ip6addrs\":[]},\"A8:23:FE:A1:00:09\":{\"ipaddrs\":[\"192.168.77.213\"],\"ip6addrs\":[],\"name\":\"tv.lan\"},\"DC:A6:32:A1:00:03\":{\"ipaddrs\":[\"192.168.77.140\"],\"ip6addrs\":[],\"name\":\"raspberrypi.lan\"},\"F0:18:98:B2:00:01\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::f218:98ff:feb2:1\"]},\"FA:F7:CE:31:0D:33\":{\"ipaddrs\":[\"192.168.77.2\"],\"ip6addrs\":[]}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 6,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "luci-rpc",
+      "getDHCPLeases",
+      {
+       "family": 4
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":6,\"result\":[0,{\"dhcp_leases\":[{\"expires\":43182,\"hostname\":\"tv\",\"macaddr\":\"A8:23:FE:A1:00:09\",\"ipaddr\":\"192.168.77.213\"},{\"expires\":43182,\"macaddr\":\"9C:8E:CD:A1:00:08\",\"ipaddr\":\"192.168.77.134\"},{\"expires\":43177,\"hostname\":\"desktop\",\"macaddr\":\"02:00:00:A1:00:05\",\"ipaddr\":\"192.168.77.122\"},{\"expires\":43174,\"hostname\":\"sonos-wired\",\"macaddr\":\"00:0E:58:A1:00:04\",\"ipaddr\":\"192.168.77.147\"},{\"expires\":43171,\"hostname\":\"raspberrypi\",\"macaddr\":\"DC:A6:32:A1:00:03\",\"ipaddr\":\"192.168.77.140\"},{\"expires\":43167,\"hostname\":\"hue-bridge\",\"macaddr\":\"00:17:88:A1:00:02\",\"ipaddr\":\"192.168.77.242\"},{\"expires\":43164,\"hostname\":\"nas\",\"macaddr\":\"00:11:32:A1:00:01\",\"ipaddr\":\"192.168.77.121\"}]}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 7,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "file",
+      "exec",
+      {
+       "command": "/sbin/ip",
+       "params": [
+        "-4",
+        "neigh",
+        "show"
+       ]
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":[0,{\"code\":0,\"stdout\":\"192.168.77.56 dev br-lan lladdr 02:00:00:a1:00:07 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.122 dev br-lan lladdr 02:00:00:a1:00:05 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.140 dev br-lan lladdr dc:a6:32:a1:00:03 ref 1 used 0/0/0 probes 1 REACHABLE\\n10.0.2.3 dev eth1 lladdr 52:55:0a:00:02:03 used 0/0/0 probes 1 STALE\\n192.168.77.242 dev br-lan lladdr 00:17:88:a1:00:02 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.55 dev br-lan lladdr 00:80:77:a1:00:06 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.134 dev br-lan lladdr 9c:8e:cd:a1:00:08 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.121 dev br-lan lladdr 00:11:32:a1:00:01 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.2 dev br-lan lladdr fa:f7:ce:31:0d:33 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.213 dev br-lan lladdr a8:23:fe:a1:00:09 ref 1 used 0/0/0 probes 1 REACHABLE\\n10.0.2.2 dev eth1 lladdr 52:55:0a:00:02:02 used 0/0/0 probes 1 STALE\\n192.168.77.147 dev br-lan lladdr 00:0e:58:a1:00:04 ref 1 used 0/0/0 probes 1 REACHABLE\\n\"}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 8,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "iwinfo",
+      "assoclist",
+      {
+       "device": "phy0-ap0"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":8,\"result\":[0,{\"results\":[{\"mac\":\"02:5A:3C:B2:00:02\",\"signal\":-20,\"signal_avg\":-20,\"noise\":0,\"inactive\":7090,\"connected_time\":9,\"thr\":750,\"authorized\":true,\"authenticated\":true,\"preamble\":\"short\",\"wme\":true,\"mfp\":false,\"tdls\":false,\"mesh llid\":0,\"mesh plid\":0,\"mesh plink\":\"\",\"mesh local PS\":\"\",\"mesh peer PS\":\"\",\"mesh non-peer PS\":\"\",\"rx\":{\"drop_misc\":0,\"packets\":13,\"bytes\":1474,\"ht\":true,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":13000,\"mcs\":8,\"40mhz\":false,\"short_gi\":false},\"tx\":{\"failed\":0,\"retries\":0,\"packets\":5,\"bytes\":538,\"ht\":false,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":1000}},{\"mac\":\"18:B4:30:B2:00:05\",\"signal\":-20,\"signal_avg\":-20,\"noise\":0,\"inactive\":6900,\"connected_time\":9,\"thr\":750,\"authorized\":true,\"authenticated\":true,\"preamble\":\"short\",\"wme\":true,\"mfp\":false,\"tdls\":false,\"mesh llid\":0,\"mesh plid\":0,\"mesh plink\":\"\",\"mesh local PS\":\"\",\"mesh peer PS\":\"\",\"mesh non-peer PS\":\"\",\"rx\":{\"drop_misc\":0,\"packets\":13,\"bytes\":1474,\"ht\":true,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":14400,\"mcs\":1,\"40mhz\":false,\"short_gi\":true},\"tx\":{\"failed\":0,\"retries\":0,\"packets\":5,\"bytes\":538,\"ht\":false,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":1000}},{\"mac\":\"F0:18:98:B2:00:01\",\"signal\":-20,\"signal_avg\":-20,\"noise\":0,\"inactive\":6560,\"connected_time\":8,\"thr\":750,\"authorized\":true,\"authenticated\":true,\"preamble\":\"short\",\"wme\":true,\"mfp\":false,\"tdls\":false,\"mesh llid\":0,\"mesh plid\":0,\"mesh plink\":\"\",\"mesh local PS\":\"\",\"mesh peer PS\":\"\",\"mesh non-peer PS\":\"\",\"rx\":{\"drop_misc\":0,\"packets\":13,\"bytes\":1474,\"ht\":true,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":19500,\"mcs\":2,\"40mhz\":false,\"short_gi\":false},\"tx\":{\"failed\":0,\"retries\":0,\"packets\":5,\"bytes\":538,\"ht\":false,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":1000}},{\"mac\":\"02:00:00:B2:00:03\",\"signal\":-20,\"signal_avg\":-20,\"noise\":0,\"inactive\":6130,\"connected_time\":8,\"thr\":750,\"authorized\":true,\"authenticated\":true,\"preamble\":\"short\",\"wme\":true,\"mfp\":false,\"tdls\":false,\"mesh llid\":0,\"mesh plid\":0,\"mesh plink\":\"\",\"mesh local PS\":\"\",\"mesh peer PS\":\"\",\"mesh non-peer PS\":\"\",\"rx\":{\"drop_misc\":0,\"packets\":13,\"bytes\":1474,\"ht\":true,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":14400,\"mcs\":1,\"40mhz\":false,\"short_gi\":true},\"tx\":{\"failed\":0,\"retries\":0,\"packets\":5,\"bytes\":538,\"ht\":false,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":1000}},{\"mac\":\"24:0A:C4:B2:00:04\",\"signal\":-20,\"signal_avg\":-20,\"noise\":0,\"inactive\":4500,\"connected_time\":7,\"thr\":750,\"authorized\":true,\"authenticated\":true,\"preamble\":\"short\",\"wme\":true,\"mfp\":false,\"tdls\":false,\"mesh llid\":0,\"mesh plid\":0,\"mesh plink\":\"\",\"mesh local PS\":\"\",\"mesh peer PS\":\"\",\"mesh non-peer PS\":\"\",\"rx\":{\"drop_misc\":0,\"packets\":13,\"bytes\":1474,\"ht\":true,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":14400,\"mcs\":1,\"40mhz\":false,\"short_gi\":true},\"tx\":{\"failed\":0,\"retries\":0,\"packets\":5,\"bytes\":538,\"ht\":false,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":1000}}]}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 9,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "uci",
+      "get",
+      {
+       "config": "network",
+       "type": "interface"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":[6]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 10,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "luci-rpc",
+      "getBoardJSON",
+      {}
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":10,\"result\":[0,{\"model\":{\"id\":\"example-board-x1\",\"name\":\"Example Board X1\"},\"network\":{\"lan\":{\"device\":\"eth0\",\"protocol\":\"static\"},\"wan\":{\"device\":\"eth1\",\"protocol\":\"dhcp\"}},\"wlan\":{\"phy0\":{\"path\":\"virtual/mac80211_hwsim/hwsim0\",\"info\":{\"antenna_rx\":0,\"antenna_tx\":0,\"bands\":{\"2G\":{\"ht\":true,\"he\":true,\"eht\":true,\"max_width\":40,\"modes\":[\"NOHT\",\"HT20\",\"HE20\",\"EHT20\",\"HT40\",\"HE40\",\"EHT40\"],\"default_channel\":1},\"5G\":{\"ht\":true,\"vht\":true,\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HT20\",\"VHT20\",\"HE20\",\"EHT20\",\"HT40\",\"VHT40\",\"HE40\",\"EHT40\",\"VHT80\",\"HE80\",\"EHT80\",\"VHT160\",\"HE160\",\"EHT160\"],\"default_channel\":36},\"6G\":{\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HE20\",\"EHT20\",\"HE40\",\"EHT40\",\"HE80\",\"EHT80\",\"HE160\",\"EHT160\",\"EHT320\"]}},\"radios\":[]}},\"phy1\":{\"path\":\"virtual/mac80211_hwsim/hwsim1\",\"info\":{\"antenna_rx\":0,\"antenna_tx\":0,\"bands\":{\"2G\":{\"ht\":true,\"he\":true,\"eht\":true,\"max_width\":40,\"modes\":[\"NOHT\",\"HT20\",\"HE20\",\"EHT20\",\"HT40\",\"HE40\",\"EHT40\"],\"default_channel\":1},\"5G\":{\"ht\":true,\"vht\":true,\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HT20\",\"VHT20\",\"HE20\",\"EHT20\",\"HT40\",\"VHT40\",\"HE40\",\"EHT40\",\"VHT80\",\"HE80\",\"EHT80\",\"VHT160\",\"HE160\",\"EHT160\"],\"default_channel\":36},\"6G\":{\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HE20\",\"EHT20\",\"HE40\",\"EHT40\",\"HE80\",\"EHT80\",\"HE160\",\"EHT160\",\"EHT320\"]}},\"radios\":[]}},\"phy2\":{\"path\":\"virtual/mac80211_hwsim/hwsim2\",\"info\":{\"antenna_rx\":0,\"antenna_tx\":0,\"bands\":{\"2G\":{\"ht\":true,\"he\":true,\"eht\":true,\"max_width\":40,\"modes\":[\"NOHT\",\"HT20\",\"HE20\",\"EHT20\",\"HT40\",\"HE40\",\"EHT40\"],\"default_channel\":1},\"5G\":{\"ht\":true,\"vht\":true,\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HT20\",\"VHT20\",\"HE20\",\"EHT20\",\"HT40\",\"VHT40\",\"HE40\",\"EHT40\",\"VHT80\",\"HE80\",\"EHT80\",\"VHT160\",\"HE160\",\"EHT160\"],\"default_channel\":36},\"6G\":{\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HE20\",\"EHT20\",\"HE40\",\"EHT40\",\"HE80\",\"EHT80\",\"HE160\",\"EHT160\",\"EHT320\"]}},\"radios\":[]}},\"phy3\":{\"path\":\"virtual/mac80211_hwsim/hwsim3\",\"info\":{\"antenna_rx\":0,\"antenna_tx\":0,\"bands\":{\"2G\":{\"ht\":true,\"he\":true,\"eht\":true,\"max_width\":40,\"modes\":[\"NOHT\",\"HT20\",\"HE20\",\"EHT20\",\"HT40\",\"HE40\",\"EHT40\"],\"default_channel\":1},\"5G\":{\"ht\":true,\"vht\":true,\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HT20\",\"VHT20\",\"HE20\",\"EHT20\",\"HT40\",\"VHT40\",\"HE40\",\"EHT40\",\"VHT80\",\"HE80\",\"EHT80\",\"VHT160\",\"HE160\",\"EHT160\"],\"default_channel\":36},\"6G\":{\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HE20\",\"EHT20\",\"HE40\",\"EHT40\",\"HE80\",\"EHT80\",\"HE160\",\"EHT160\",\"EHT320\"]}},\"radios\":[]}},\"phy4\":{\"path\":\"virtual/mac80211_hwsim/hwsim4\",\"info\":{\"antenna_rx\":0,\"antenna_tx\":0,\"bands\":{\"2G\":{\"ht\":true,\"he\":true,\"eht\":true,\"max_width\":40,\"modes\":[\"NOHT\",\"HT20\",\"HE20\",\"EHT20\",\"HT40\",\"HE40\",\"EHT40\"],\"default_channel\":1},\"5G\":{\"ht\":true,\"vht\":true,\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HT20\",\"VHT20\",\"HE20\",\"EHT20\",\"HT40\",\"VHT40\",\"HE40\",\"EHT40\",\"VHT80\",\"HE80\",\"EHT80\",\"VHT160\",\"HE160\",\"EHT160\"],\"default_channel\":36},\"6G\":{\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HE20\",\"EHT20\",\"HE40\",\"EHT40\",\"HE80\",\"EHT80\",\"HE160\",\"EHT160\",\"EHT320\"]}},\"radios\":[]}},\"phy5\":{\"path\":\"virtual/mac80211_hwsim/hwsim5\",\"info\":{\"antenna_rx\":0,\"antenna_tx\":0,\"bands\":{\"2G\":{\"ht\":true,\"he\":true,\"eht\":true,\"max_width\":40,\"modes\":[\"NOHT\",\"HT20\",\"HE20\",\"EHT20\",\"HT40\",\"HE40\",\"EHT40\"],\"default_channel\":1},\"5G\":{\"ht\":true,\"vht\":true,\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HT20\",\"VHT20\",\"HE20\",\"EHT20\",\"HT40\",\"VHT40\",\"HE40\",\"EHT40\",\"VHT80\",\"HE80\",\"EHT80\",\"VHT160\",\"HE160\",\"EHT160\"],\"default_channel\":36},\"6G\":{\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HE20\",\"EHT20\",\"HE40\",\"EHT40\",\"HE80\",\"EHT80\",\"HE160\",\"EHT160\",\"EHT320\"]}},\"radios\":[]}},\"phy6\":{\"path\":\"virtual/mac80211_hwsim/hwsim6\",\"info\":{\"antenna_rx\":0,\"antenna_tx\":0,\"bands\":{\"2G\":{\"ht\":true,\"he\":true,\"eht\":true,\"max_width\":40,\"modes\":[\"NOHT\",\"HT20\",\"HE20\",\"EHT20\",\"HT40\",\"HE40\",\"EHT40\"],\"default_channel\":1},\"5G\":{\"ht\":true,\"vht\":true,\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HT20\",\"VHT20\",\"HE20\",\"EHT20\",\"HT40\",\"VHT40\",\"HE40\",\"EHT40\",\"VHT80\",\"HE80\",\"EHT80\",\"VHT160\",\"HE160\",\"EHT160\"],\"default_channel\":36},\"6G\":{\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HE20\",\"EHT20\",\"HE40\",\"EHT40\",\"HE80\",\"EHT80\",\"HE160\",\"EHT160\",\"EHT320\"]}},\"radios\":[]}},\"phy7\":{\"path\":\"virtual/mac80211_hwsim/hwsim7\",\"info\":{\"antenna_rx\":0,\"antenna_tx\":0,\"bands\":{\"2G\":{\"ht\":true,\"he\":true,\"eht\":true,\"max_width\":40,\"modes\":[\"NOHT\",\"HT20\",\"HE20\",\"EHT20\",\"HT40\",\"HE40\",\"EHT40\"],\"default_channel\":1},\"5G\":{\"ht\":true,\"vht\":true,\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HT20\",\"VHT20\",\"HE20\",\"EHT20\",\"HT40\",\"VHT40\",\"HE40\",\"EHT40\",\"VHT80\",\"HE80\",\"EHT80\",\"VHT160\",\"HE160\",\"EHT160\"],\"default_channel\":36},\"6G\":{\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HE20\",\"EHT20\",\"HE40\",\"EHT40\",\"HE80\",\"EHT80\",\"HE160\",\"EHT160\",\"EHT320\"]}},\"radios\":[]}}}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 11,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "file",
+      "exec",
+      {
+       "command": "/usr/bin/arp-scan",
+       "params": [
+        "-I",
+        "br-lan",
+        "-q",
+        "-x",
+        "--retry=2",
+        "192.168.77.2",
+        "192.168.77.55",
+        "192.168.77.56",
+        "192.168.77.121",
+        "192.168.77.122",
+        "192.168.77.134",
+        "192.168.77.140",
+        "192.168.77.147",
+        "192.168.77.213",
+        "192.168.77.242"
+       ]
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":11,\"result\":[0,{\"code\":0,\"stdout\":\"192.168.77.2\\tfa:f7:ce:31:0d:33\\n192.168.77.55\\t00:80:77:a1:00:06\\n192.168.77.56\\t02:00:00:a1:00:07\\n192.168.77.121\\t00:11:32:a1:00:01\\n192.168.77.122\\t02:00:00:a1:00:05\\n192.168.77.134\\t9c:8e:cd:a1:00:08\\n192.168.77.140\\tdc:a6:32:a1:00:03\\n192.168.77.147\\t00:0e:58:a1:00:04\\n192.168.77.213\\ta8:23:fe:a1:00:09\\n192.168.77.242\\t00:17:88:a1:00:02\\n\"}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 12,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000000",
+      "session",
+      "login",
+      {
+       "username": "hass",
+       "password": "<redacted>"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":12,\"result\":[0,{\"ubus_rpc_session\":\"00000000000000000000000000000002\",\"timeout\":300,\"expires\":300,\"acls\":{\"access-group\":{\"aioubus\":[\"read\"]},\"file\":{\"/sbin/ip -4 neigh show\":[\"exec\"],\"/tmp/dhcp.leases\":[\"read\"],\"/usr/bin/arp-scan\":[\"exec\"]},\"ubus\":{\"dhcp\":[\"ipv4leases\"],\"file\":[\"read\",\"exec\"],\"hostapd.*\":[\"get_clients\"],\"iwinfo\":[\"assoclist\"],\"luci-rpc\":[\"getHostHints\",\"getDHCPLeases\",\"getWirelessDevices\",\"getNetworkDevices\",\"getBoardJSON\"],\"system\":[\"board\"],\"uci\":[\"get\"]},\"uci\":{\"dhcp\":[\"read\"],\"firewall\":[\"read\"],\"wireless\":[\"read\"]}},\"data\":{\"username\":\"hass\"}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 13,
+     "method": "list"
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":13,\"result\":[\"container\",\"dhcp\",\"dnsmasq\",\"dnsmasq.dns\",\"file\",\"hostapd\",\"hostapd-auth\",\"hostapd.phy0-ap0\",\"hotplug.button\",\"hotplug.dhcp\",\"hotplug.ieee80211\",\"hotplug.iface\",\"hotplug.leds\",\"hotplug.neigh\",\"hotplug.net\",\"hotplug.ntp\",\"hotplug.tftp\",\"iwinfo\",\"log\",\"luci\",\"luci-rpc\",\"network\",\"network.device\",\"network.interface\",\"network.interface.lan\",\"network.interface.loopback\",\"network.interface.wan\",\"network.interface.wan6\",\"network.rrdns\",\"network.wireless\",\"odhcp6c.eth1\",\"rc\",\"rpc-sys\",\"service\",\"session\",\"system\",\"uci\",\"wpa_supplicant\",\"wpa_supplicant.phy1-sta0\",\"wpa_supplicant.phy2-sta0\",\"wpa_supplicant.phy3-sta0\",\"wpa_supplicant.phy4-sta0\",\"wpa_supplicant.phy5-sta0\"]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 14,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000002",
+      "luci-rpc",
+      "getWirelessDevices",
+      {}
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":14,\"result\":[0,{\"radio0\":{\"up\":true,\"pending\":false,\"autostart\":true,\"disabled\":false,\"retry_setup_failed\":false,\"config\":{\"disabled\":false,\"type\":\"mac80211\",\"band\":\"2g\",\"channel\":\"1\",\"country\":\"US\",\"htmode\":\"HT20\",\"path\":\"virtual/mac80211_hwsim/hwsim0\"},\"interfaces\":[{\"section\":\"default_radio0\",\"config\":{\"network\":[\"lan\"],\"device\":[\"radio0\"],\"mode\":\"ap\",\"disabled\":false,\"encryption\":\"psk2\",\"key\":\"testtest\",\"ssid\":\"testnet\",\"radios\":[]},\"ifname\":\"phy0-ap0\",\"vlans\":[],\"stations\":[],\"iwinfo\":{\"signal\":-20,\"noise\":0,\"channel\":1,\"country\":\"US\",\"phy\":\"phy0\",\"txpower\":30,\"frequency\":2412,\"hwmodes\":[\"b\",\"g\",\"n\",\"ac\",\"ax\",\"be\"],\"hwmodes_text\":\"ac/ax/b/be/g/n\",\"htmodes\":[\"HT20\",\"HT40\",\"VHT20\",\"VHT40\",\"VHT80\",\"VHT80+80\",\"VHT160\",\"HE20\",\"HE40\",\"HE80\",\"HE80+80\",\"HE160\",\"EHT20\",\"EHT40\",\"EHT80\",\"EHT80+80\",\"EHT160\",\"EHT320\"],\"quality\":70,\"quality_max\":70,\"bitrate\":1000,\"mode\":\"Master\",\"ssid\":\"testnet\",\"bssid\":\"02:00:00:00:00:00\",\"encryption\":{\"enabled\":true,\"wpa\":[2],\"authentication\":[\"psk\"],\"ciphers\":[\"ccmp\"]}}}],\"iwinfo\":{\"signal\":-20,\"noise\":0,\"channel\":1,\"country\":\"US\",\"phy\":\"phy0\",\"txpower\":30,\"frequency\":2412,\"hwmodes\":[\"b\",\"g\",\"n\",\"ac\",\"ax\",\"be\"],\"hwmodes_text\":\"ac/ax/b/be/g/n\",\"htmodes\":[\"HT20\",\"HT40\",\"VHT20\",\"VHT40\",\"VHT80\",\"VHT80+80\",\"VHT160\",\"HE20\",\"HE40\",\"HE80\",\"HE80+80\",\"HE160\",\"EHT20\",\"EHT40\",\"EHT80\",\"EHT80+80\",\"EHT160\",\"EHT320\"]}},\"radio1\":{\"up\":true,\"pending\":false,\"autostart\":true,\"disabled\":false,\"retry_setup_failed\":false,\"config\":{\"disabled\":false,\"type\":\"mac80211\",\"band\":\"2g\",\"channel\":\"1\",\"country\":\"US\",\"htmode\":\"HT20\",\"path\":\"virtual/mac80211_hwsim/hwsim1\"},\"interfaces\":[{\"section\":\"fake_iphone\",\"config\":{\"device\":[\"radio1\"],\"mode\":\"sta\",\"encryption\":\"psk2\",\"key\":\"testtest\",\"macaddr\":\"f0:18:98:b2:00:01\",\"ssid\":\"testnet\",\"radios\":[]},\"ifname\":\"phy1-sta0\",\"vlans\":[],\"stations\":[],\"iwinfo\":{\"signal\":-20,\"noise\":-92,\"channel\":1,\"country\":\"US\",\"phy\":\"phy1\",\"txpower\":30,\"frequency\":2412,\"hwmodes\":[\"b\",\"g\",\"n\",\"ac\",\"ax\",\"be\"],\"hwmodes_text\":\"ac/ax/b/be/g/n\",\"htmodes\":[\"HT20\",\"HT40\",\"VHT20\",\"VHT40\",\"VHT80\",\"VHT80+80\",\"VHT160\",\"HE20\",\"HE40\",\"HE80\",\"HE80+80\",\"HE160\",\"EHT20\",\"EHT40\",\"EHT80\",\"EHT80+80\",\"EHT160\",\"EHT320\"],\"quality\":70,\"quality_max\":70,\"bitrate\":19500,\"mode\":\"Client\",\"ssid\":\"testnet\",\"bssid\":\"F0:18:98:B2:00:01\",\"encryption\":{\"enabled\":true,\"wpa\":[2],\"authentication\":[\"psk\"],\"ciphers\":[\"ccmp\"]}}}],\"iwinfo\":{\"signal\":-20,\"noise\":-92,\"channel\":1,\"country\":\"US\",\"phy\":\"phy1\",\"txpower\":30,\"frequency\":2412,\"hwmodes\":[\"b\",\"g\",\"n\",\"ac\",\"ax\",\"be\"],\"hwmodes_text\":\"ac/ax/b/be/g/n\",\"htmodes\":[\"HT20\",\"HT40\",\"VHT20\",\"VHT40\",\"VHT80\",\"VHT80+80\",\"VHT160\",\"HE20\",\"HE40\",\"HE80\",\"HE80+80\",\"HE160\",\"EHT20\",\"EHT40\",\"EHT80\",\"EHT80+80\",\"EHT160\",\"EHT320\"]}},\"radio2\":{\"up\":true,\"pending\":false,\"autostart\":true,\"disabled\":false,\"retry_setup_failed\":false,\"config\":{\"disabled\":false,\"type\":\"mac80211\",\"band\":\"2g\",\"channel\":\"1\",\"country\":\"US\",\"htmode\":\"HT20\",\"path\":\"virtual/mac80211_hwsim/hwsim2\"},\"interfaces\":[{\"section\":\"fake_android\",\"config\":{\"device\":[\"radio2\"],\"mode\":\"sta\",\"encryption\":\"psk2\",\"key\":\"testtest\",\"macaddr\":\"02:5a:3c:b2:00:02\",\"ssid\":\"testnet\",\"radios\":[]},\"ifname\":\"phy2-sta0\",\"vlans\":[],\"stations\":[],\"iwinfo\":{\"signal\":-20,\"noise\":-92,\"channel\":1,\"country\":\"US\",\"phy\":\"phy2\",\"txpower\":30,\"frequency\":2412,\"hwmodes\":[\"b\",\"g\",\"n\",\"ac\",\"ax\",\"be\"],\"hwmodes_text\":\"ac/ax/b/be/g/n\",\"htmodes\":[\"HT20\",\"HT40\",\"VHT20\",\"VHT40\",\"VHT80\",\"VHT80+80\",\"VHT160\",\"HE20\",\"HE40\",\"HE80\",\"HE80+80\",\"HE160\",\"EHT20\",\"EHT40\",\"EHT80\",\"EHT80+80\",\"EHT160\",\"EHT320\"],\"quality\":70,\"quality_max\":70,\"bitrate\":13000,\"mode\":\"Client\",\"ssid\":\"testnet\",\"bssid\":\"02:5A:3C:B2:00:02\",\"encryption\":{\"enabled\":true,\"wpa\":[2],\"authentication\":[\"psk\"],\"ciphers\":[\"ccmp\"]}}}],\"iwinfo\":{\"signal\":-20,\"noise\":-92,\"channel\":1,\"country\":\"US\",\"phy\":\"phy2\",\"txpower\":30,\"frequency\":2412,\"hwmodes\":[\"b\",\"g\",\"n\",\"ac\",\"ax\",\"be\"],\"hwmodes_text\":\"ac/ax/b/be/g/n\",\"htmodes\":[\"HT20\",\"HT40\",\"VHT20\",\"VHT40\",\"VHT80\",\"VHT80+80\",\"VHT160\",\"HE20\",\"HE40\",\"HE80\",\"HE80+80\",\"HE160\",\"EHT20\",\"EHT40\",\"EHT80\",\"EHT80+80\",\"EHT160\",\"EHT320\"]}},\"radio3\":{\"up\":true,\"pending\":false,\"autostart\":true,\"disabled\":false,\"retry_setup_failed\":false,\"config\":{\"disabled\":false,\"type\":\"mac80211\",\"band\":\"2g\",\"channel\":\"1\",\"country\":\"US\",\"htmode\":\"HT20\",\"path\":\"virtual/mac80211_hwsim/hwsim3\"},\"interfaces\":[{\"section\":\"fake_laptop\",\"config\":{\"device\":[\"radio3\"],\"mode\":\"sta\",\"encryption\":\"psk2\",\"key\":\"testtest\",\"macaddr\":\"02:00:00:b2:00:03\",\"ssid\":\"testnet\",\"radios\":[]},\"ifname\":\"phy3-sta0\",\"vlans\":[],\"stations\":[],\"iwinfo\":{\"signal\":-20,\"noise\":-92,\"channel\":1,\"country\":\"US\",\"phy\":\"phy3\",\"txpower\":30,\"frequency\":2412,\"hwmodes\":[\"b\",\"g\",\"n\",\"ac\",\"ax\",\"be\"],\"hwmodes_text\":\"ac/ax/b/be/g/n\",\"htmodes\":[\"HT20\",\"HT40\",\"VHT20\",\"VHT40\",\"VHT80\",\"VHT80+80\",\"VHT160\",\"HE20\",\"HE40\",\"HE80\",\"HE80+80\",\"HE160\",\"EHT20\",\"EHT40\",\"EHT80\",\"EHT80+80\",\"EHT160\",\"EHT320\"],\"quality\":70,\"quality_max\":70,\"bitrate\":14400,\"mode\":\"Client\",\"ssid\":\"testnet\",\"bssid\":\"02:00:00:B2:00:03\",\"encryption\":{\"enabled\":true,\"wpa\":[2],\"authentication\":[\"psk\"],\"ciphers\":[\"ccmp\"]}}}],\"iwinfo\":{\"signal\":-20,\"noise\":-92,\"channel\":1,\"country\":\"US\",\"phy\":\"phy3\",\"txpower\":30,\"frequency\":2412,\"hwmodes\":[\"b\",\"g\",\"n\",\"ac\",\"ax\",\"be\"],\"hwmodes_text\":\"ac/ax/b/be/g/n\",\"htmodes\":[\"HT20\",\"HT40\",\"VHT20\",\"VHT40\",\"VHT80\",\"VHT80+80\",\"VHT160\",\"HE20\",\"HE40\",\"HE80\",\"HE80+80\",\"HE160\",\"EHT20\",\"EHT40\",\"EHT80\",\"EHT80+80\",\"EHT160\",\"EHT320\"]}},\"radio4\":{\"up\":true,\"pending\":false,\"autostart\":true,\"disabled\":false,\"retry_setup_failed\":false,\"config\":{\"disabled\":false,\"type\":\"mac80211\",\"band\":\"2g\",\"channel\":\"1\",\"country\":\"US\",\"htmode\":\"HT20\",\"path\":\"virtual/mac80211_hwsim/hwsim4\"},\"interfaces\":[{\"section\":\"fake_esp32_sensor\",\"config\":{\"device\":[\"radio4\"],\"mode\":\"sta\",\"encryption\":\"psk2\",\"key\":\"testtest\",\"macaddr\":\"24:0a:c4:b2:00:04\",\"ssid\":\"testnet\",\"radios\":[]},\"ifname\":\"phy4-sta0\",\"vlans\":[],\"stations\":[],\"iwinfo\":{\"signal\":-20,\"noise\":-92,\"channel\":1,\"country\":\"US\",\"phy\":\"phy4\",\"txpower\":30,\"frequency\":2412,\"hwmodes\":[\"b\",\"g\",\"n\",\"ac\",\"ax\",\"be\"],\"hwmodes_text\":\"ac/ax/b/be/g/n\",\"htmodes\":[\"HT20\",\"HT40\",\"VHT20\",\"VHT40\",\"VHT80\",\"VHT80+80\",\"VHT160\",\"HE20\",\"HE40\",\"HE80\",\"HE80+80\",\"HE160\",\"EHT20\",\"EHT40\",\"EHT80\",\"EHT80+80\",\"EHT160\",\"EHT320\"],\"quality\":70,\"quality_max\":70,\"bitrate\":14400,\"mode\":\"Client\",\"ssid\":\"testnet\",\"bssid\":\"24:0A:C4:B2:00:04\",\"encryption\":{\"enabled\":true,\"wpa\":[2],\"authentication\":[\"psk\"],\"ciphers\":[\"ccmp\"]}}}],\"iwinfo\":{\"signal\":-20,\"noise\":-92,\"channel\":1,\"country\":\"US\",\"phy\":\"phy4\",\"txpower\":30,\"frequency\":2412,\"hwmodes\":[\"b\",\"g\",\"n\",\"ac\",\"ax\",\"be\"],\"hwmodes_text\":\"ac/ax/b/be/g/n\",\"htmodes\":[\"HT20\",\"HT40\",\"VHT20\",\"VHT40\",\"VHT80\",\"VHT80+80\",\"VHT160\",\"HE20\",\"HE40\",\"HE80\",\"HE80+80\",\"HE160\",\"EHT20\",\"EHT40\",\"EHT80\",\"EHT80+80\",\"EHT160\",\"EHT320\"]}},\"radio5\":{\"up\":true,\"pending\":false,\"autostart\":true,\"disabled\":false,\"retry_setup_failed\":false,\"config\":{\"disabled\":false,\"type\":\"mac80211\",\"band\":\"2g\",\"channel\":\"1\",\"country\":\"US\",\"htmode\":\"HT20\",\"path\":\"virtual/mac80211_hwsim/hwsim5\"},\"interfaces\":[{\"section\":\"fake_nest_thermostat\",\"config\":{\"device\":[\"radio5\"],\"mode\":\"sta\",\"encryption\":\"psk2\",\"key\":\"testtest\",\"macaddr\":\"18:b4:30:b2:00:05\",\"ssid\":\"testnet\",\"radios\":[]},\"ifname\":\"phy5-sta0\",\"vlans\":[],\"stations\":[],\"iwinfo\":{\"signal\":-20,\"noise\":-92,\"channel\":1,\"country\":\"US\",\"phy\":\"phy5\",\"txpower\":30,\"frequency\":2412,\"hwmodes\":[\"b\",\"g\",\"n\",\"ac\",\"ax\",\"be\"],\"hwmodes_text\":\"ac/ax/b/be/g/n\",\"htmodes\":[\"HT20\",\"HT40\",\"VHT20\",\"VHT40\",\"VHT80\",\"VHT80+80\",\"VHT160\",\"HE20\",\"HE40\",\"HE80\",\"HE80+80\",\"HE160\",\"EHT20\",\"EHT40\",\"EHT80\",\"EHT80+80\",\"EHT160\",\"EHT320\"],\"quality\":70,\"quality_max\":70,\"bitrate\":14400,\"mode\":\"Client\",\"ssid\":\"testnet\",\"bssid\":\"18:B4:30:B2:00:05\",\"encryption\":{\"enabled\":true,\"wpa\":[2],\"authentication\":[\"psk\"],\"ciphers\":[\"ccmp\"]}}}],\"iwinfo\":{\"signal\":-20,\"noise\":-92,\"channel\":1,\"country\":\"US\",\"phy\":\"phy5\",\"txpower\":30,\"frequency\":2412,\"hwmodes\":[\"b\",\"g\",\"n\",\"ac\",\"ax\",\"be\"],\"hwmodes_text\":\"ac/ax/b/be/g/n\",\"htmodes\":[\"HT20\",\"HT40\",\"VHT20\",\"VHT40\",\"VHT80\",\"VHT80+80\",\"VHT160\",\"HE20\",\"HE40\",\"HE80\",\"HE80+80\",\"HE160\",\"EHT20\",\"EHT40\",\"EHT80\",\"EHT80+80\",\"EHT160\",\"EHT320\"]}},\"radio6\":{\"up\":true,\"pending\":false,\"autostart\":true,\"disabled\":true,\"retry_setup_failed\":false,\"config\":{\"disabled\":true,\"type\":\"mac80211\",\"band\":\"2g\",\"channel\":\"1\",\"country\":\"US\",\"htmode\":\"HT20\",\"path\":\"virtual/mac80211_hwsim/hwsim6\"},\"interfaces\":[],\"iwinfo\":{\"country\":\"US\",\"phy\":\"phy6\",\"hwmodes\":[\"b\",\"g\",\"n\",\"ac\",\"ax\",\"be\"],\"hwmodes_text\":\"ac/ax/b/be/g/n\",\"htmodes\":[\"HT20\",\"HT40\",\"VHT20\",\"VHT40\",\"VHT80\",\"VHT80+80\",\"VHT160\",\"HE20\",\"HE40\",\"HE80\",\"HE80+80\",\"HE160\",\"EHT20\",\"EHT40\",\"EHT80\",\"EHT80+80\",\"EHT160\",\"EHT320\"]}},\"radio7\":{\"up\":true,\"pending\":false,\"autostart\":true,\"disabled\":true,\"retry_setup_failed\":false,\"config\":{\"disabled\":true,\"type\":\"mac80211\",\"band\":\"2g\",\"channel\":\"1\",\"country\":\"US\",\"htmode\":\"HT20\",\"path\":\"virtual/mac80211_hwsim/hwsim7\"},\"interfaces\":[],\"iwinfo\":{\"country\":\"US\",\"phy\":\"phy7\",\"hwmodes\":[\"b\",\"g\",\"n\",\"ac\",\"ax\",\"be\"],\"hwmodes_text\":\"ac/ax/b/be/g/n\",\"htmodes\":[\"HT20\",\"HT40\",\"VHT20\",\"VHT40\",\"VHT80\",\"VHT80+80\",\"VHT160\",\"HE20\",\"HE40\",\"HE80\",\"HE80+80\",\"HE160\",\"EHT20\",\"EHT40\",\"EHT80\",\"EHT80+80\",\"EHT160\",\"EHT320\"]}}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 15,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000002",
+      "luci-rpc",
+      "getNetworkDevices",
+      {}
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":15,\"result\":[0,{\"phy2-sta0\":{\"name\":\"phy2-sta0\",\"wireless\":true,\"up\":true,\"mtu\":1500,\"qlen\":1000,\"devtype\":\"wlan\",\"ipaddrs\":[],\"ip6addrs\":[{\"address\":\"fe80::5a:3cff:feb2:2\",\"netmask\":\"ffff:ffff:ffff:ffff::\"}],\"mac\":\"02:5A:3C:B2:00:02\",\"type\":1,\"ifindex\":14,\"stats\":{\"rx_bytes\":7842,\"tx_bytes\":1174,\"tx_errors\":0,\"rx_errors\":0,\"tx_packets\":9,\"rx_packets\":98,\"multicast\":0,\"collisions\":0,\"rx_dropped\":0,\"tx_dropped\":0},\"flags\":{\"up\":true,\"broadcast\":true,\"promisc\":false,\"loopback\":false,\"noarp\":false,\"multicast\":true,\"pointtopoint\":false},\"link\":{\"carrier\":true,\"changes\":2,\"up_count\":1,\"down_count\":1}},\"lo\":{\"name\":\"lo\",\"wireless\":false,\"up\":true,\"mtu\":65536,\"qlen\":1000,\"devtype\":\"ethernet\",\"ipaddrs\":[{\"address\":\"127.0.0.1\",\"netmask\":\"255.0.0.0\"}],\"ip6addrs\":[{\"address\":\"::1\",\"netmask\":\"ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff\"}],\"type\":772,\"ifindex\":1,\"stats\":{\"rx_bytes\":365853,\"tx_bytes\":365853,\"tx_errors\":0,\"rx_errors\":0,\"tx_packets\":4339,\"rx_packets\":4339,\"multicast\":0,\"collisions\":0,\"rx_dropped\":0,\"tx_dropped\":0},\"flags\":{\"up\":true,\"broadcast\":false,\"promisc\":false,\"loopback\":true,\"noarp\":false,\"multicast\":false,\"pointtopoint\":false},\"link\":{\"carrier\":true,\"changes\":0,\"up_count\":0,\"down_count\":0}},\"br-lan\":{\"name\":\"br-lan\",\"bridge\":true,\"ports\":[\"eth0\",\"phy0-ap0\"],\"id\":\"7fff.525400770001\",\"stp\":false,\"wireless\":false,\"up\":true,\"mtu\":1500,\"qlen\":1000,\"devtype\":\"bridge\",\"ipaddrs\":[{\"address\":\"192.168.77.1\",\"netmask\":\"255.255.255.0\",\"broadcast\":\"192.168.77.255\"}],\"ip6addrs\":[{\"address\":\"fdea:ddaf:1c87::1\",\"netmask\":\"ffff:ffff:ffff:fff0::\"},{\"address\":\"fe80::5054:ff:fe77:1\",\"netmask\":\"ffff:ffff:ffff:ffff::\"}],\"mac\":\"52:54:00:77:00:01\",\"type\":1,\"ifindex\":5,\"stats\":{\"rx_bytes\":4496804,\"tx_bytes\":8585663,\"tx_errors\":0,\"rx_errors\":0,\"tx_packets\":44965,\"rx_packets\":44007,\"multicast\":238,\"collisions\":0,\"rx_dropped\":0,\"tx_dropped\":3},\"flags\":{\"up\":true,\"broadcast\":true,\"promisc\":false,\"loopback\":false,\"noarp\":false,\"multicast\":true,\"pointtopoint\":false},\"link\":{\"speed\":-1,\"duplex\":\"unknown\",\"carrier\":true,\"changes\":2,\"up_count\":1,\"down_count\":1}},\"phy0-ap0\":{\"name\":\"phy0-ap0\",\"master\":\"br-lan\",\"wireless\":true,\"up\":true,\"mtu\":1500,\"qlen\":1000,\"devtype\":\"wlan\",\"ipaddrs\":[],\"ip6addrs\":[],\"mac\":\"02:00:00:00:00:00\",\"type\":1,\"ifindex\":7,\"stats\":{\"rx_bytes\":13090,\"tx_bytes\":104204,\"tx_errors\":0,\"rx_errors\":0,\"tx_packets\":1059,\"rx_packets\":315,\"multicast\":0,\"collisions\":0,\"rx_dropped\":0,\"tx_dropped\":0},\"flags\":{\"up\":true,\"broadcast\":true,\"promisc\":false,\"loopback\":false,\"noarp\":false,\"multicast\":true,\"pointtopoint\":false},\"link\":{\"carrier\":true,\"changes\":2,\"up_count\":1,\"down_count\":1}},\"phy1-sta0\":{\"name\":\"phy1-sta0\",\"wireless\":true,\"up\":true,\"mtu\":1500,\"qlen\":1000,\"devtype\":\"wlan\",\"ipaddrs\":[],\"ip6addrs\":[{\"address\":\"fe80::f218:98ff:feb2:1\",\"netmask\":\"ffff:ffff:ffff:ffff::\"}],\"mac\":\"F0:18:98:B2:00:01\",\"type\":1,\"ifindex\":13,\"stats\":{\"rx_bytes\":6578,\"tx_bytes\":1174,\"tx_errors\":0,\"rx_errors\":0,\"tx_packets\":9,\"rx_packets\":84,\"multicast\":0,\"collisions\":0,\"rx_dropped\":0,\"tx_dropped\":0},\"flags\":{\"up\":true,\"broadcast\":true,\"promisc\":false,\"loopback\":false,\"noarp\":false,\"multicast\":true,\"pointtopoint\":false},\"link\":{\"carrier\":true,\"changes\":2,\"up_count\":1,\"down_count\":1}},\"eth1\":{\"name\":\"eth1\",\"wireless\":false,\"up\":true,\"mtu\":1500,\"qlen\":1000,\"devtype\":\"ethernet\",\"ipaddrs\":[{\"address\":\"10.0.2.15\",\"netmask\":\"255.255.255.0\",\"broadcast\":\"10.0.2.255\"}],\"ip6addrs\":[{\"address\":\"fec0::5054:ff:fe77:2\",\"netmask\":\"ffff:ffff:ffff:ffff::\"},{\"address\":\"fe80::5054:ff:fe77:2\",\"netmask\":\"ffff:ffff:ffff:ffff::\"}],\"mac\":\"52:54:00:77:00:02\",\"type\":1,\"ifindex\":3,\"stats\":{\"rx_bytes\":23542149,\"tx_bytes\":315306,\"tx_errors\":0,\"rx_errors\":0,\"tx_packets\":4644,\"rx_packets\":17160,\"multicast\":0,\"collisions\":0,\"rx_dropped\":0,\"tx_dropped\":0},\"flags\":{\"up\":true,\"broadcast\":true,\"promisc\":false,\"loopback\":false,\"noarp\":false,\"multicast\":true,\"pointtopoint\":false},\"link\":{\"speed\":-1,\"duplex\":\"unknown\",\"carrier\":true,\"changes\":2,\"up_count\":1,\"down_count\":1}},\"phy5-sta0\":{\"name\":\"phy5-sta0\",\"wireless\":true,\"up\":true,\"mtu\":1500,\"qlen\":1000,\"devtype\":\"wlan\",\"ipaddrs\":[],\"ip6addrs\":[{\"address\":\"fe80::1ab4:30ff:feb2:5\",\"netmask\":\"ffff:ffff:ffff:ffff::\"}],\"mac\":\"18:B4:30:B2:00:05\",\"type\":1,\"ifindex\":17,\"stats\":{\"rx_bytes\":7822,\"tx_bytes\":1174,\"tx_errors\":0,\"rx_errors\":0,\"tx_packets\":9,\"rx_packets\":97,\"multicast\":0,\"collisions\":0,\"rx_dropped\":0,\"tx_dropped\":0},\"flags\":{\"up\":true,\"broadcast\":true,\"promisc\":false,\"loopback\":false,\"noarp\":false,\"multicast\":true,\"pointtopoint\":false},\"link\":{\"carrier\":true,\"changes\":2,\"up_count\":1,\"down_count\":1}},\"hwsim0\":{\"name\":\"hwsim0\",\"wireless\":false,\"up\":false,\"mtu\":1500,\"qlen\":1000,\"devtype\":\"ethernet\",\"ipaddrs\":[],\"ip6addrs\":[],\"type\":803,\"ifindex\":4,\"stats\":{\"rx_bytes\":0,\"tx_bytes\":0,\"tx_errors\":0,\"rx_errors\":0,\"tx_packets\":0,\"rx_packets\":0,\"multicast\":0,\"collisions\":0,\"rx_dropped\":0,\"tx_dropped\":0},\"flags\":{\"up\":false,\"broadcast\":true,\"promisc\":false,\"loopback\":false,\"noarp\":false,\"multicast\":true,\"pointtopoint\":false},\"link\":{\"carrier\":false,\"changes\":0,\"up_count\":0,\"down_count\":0}},\"phy4-sta0\":{\"name\":\"phy4-sta0\",\"wireless\":true,\"up\":true,\"mtu\":1500,\"qlen\":1000,\"devtype\":\"wlan\",\"ipaddrs\":[],\"ip6addrs\":[{\"address\":\"fe80::260a:c4ff:feb2:4\",\"netmask\":\"ffff:ffff:ffff:ffff::\"}],\"mac\":\"24:0A:C4:B2:00:04\",\"type\":1,\"ifindex\":16,\"stats\":{\"rx_bytes\":3994,\"tx_bytes\":1174,\"tx_errors\":0,\"rx_errors\":0,\"tx_packets\":9,\"rx_packets\":58,\"multicast\":0,\"collisions\":0,\"rx_dropped\":0,\"tx_dropped\":0},\"flags\":{\"up\":true,\"broadcast\":true,\"promisc\":false,\"loopback\":false,\"noarp\":false,\"multicast\":true,\"pointtopoint\":false},\"link\":{\"carrier\":true,\"changes\":2,\"up_count\":1,\"down_count\":1}},\"eth0\":{\"name\":\"eth0\",\"master\":\"br-lan\",\"wireless\":false,\"up\":true,\"mtu\":1500,\"qlen\":1000,\"devtype\":\"ethernet\",\"ipaddrs\":[],\"ip6addrs\":[],\"mac\":\"52:54:00:77:00:01\",\"type\":1,\"ifindex\":2,\"stats\":{\"rx_bytes\":5102793,\"tx_bytes\":8598011,\"tx_errors\":0,\"rx_errors\":0,\"tx_packets\":45055,\"rx_packets\":43710,\"multicast\":0,\"collisions\":0,\"rx_dropped\":0,\"tx_dropped\":0},\"flags\":{\"up\":true,\"broadcast\":true,\"promisc\":false,\"loopback\":false,\"noarp\":false,\"multicast\":true,\"pointtopoint\":false},\"link\":{\"speed\":-1,\"duplex\":\"unknown\",\"carrier\":true,\"changes\":4,\"up_count\":2,\"down_count\":2}},\"phy3-sta0\":{\"name\":\"phy3-sta0\",\"wireless\":true,\"up\":true,\"mtu\":1500,\"qlen\":1000,\"devtype\":\"wlan\",\"ipaddrs\":[],\"ip6addrs\":[{\"address\":\"fe80::ff:feb2:3\",\"netmask\":\"ffff:ffff:ffff:ffff::\"}],\"mac\":\"02:00:00:B2:00:03\",\"type\":1,\"ifindex\":15,\"stats\":{\"rx_bytes\":6338,\"tx_bytes\":1174,\"tx_errors\":0,\"rx_errors\":0,\"tx_packets\":9,\"rx_packets\":81,\"multicast\":0,\"collisions\":0,\"rx_dropped\":0,\"tx_dropped\":0},\"flags\":{\"up\":true,\"broadcast\":true,\"promisc\":false,\"loopback\":false,\"noarp\":false,\"multicast\":true,\"pointtopoint\":false},\"link\":{\"carrier\":true,\"changes\":2,\"up_count\":1,\"down_count\":1}}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 16,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000002",
+      "uci",
+      "get",
+      {
+       "config": "firewall",
+       "type": "zone"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":16,\"result\":[0,{\"values\":{\"cfg02dc81\":{\".anonymous\":true,\".type\":\"zone\",\".name\":\"cfg02dc81\",\".index\":1,\"name\":\"lan\",\"network\":[\"lan\"],\"input\":\"ACCEPT\",\"output\":\"ACCEPT\",\"forward\":\"ACCEPT\"},\"cfg03dc81\":{\".anonymous\":true,\".type\":\"zone\",\".name\":\"cfg03dc81\",\".index\":2,\"name\":\"wan\",\"network\":[\"wan\",\"wan6\"],\"input\":\"REJECT\",\"output\":\"ACCEPT\",\"forward\":\"DROP\",\"masq\":\"1\",\"mtu_fix\":\"1\"}}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 17,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000002",
+      "luci-rpc",
+      "getHostHints",
+      {}
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":17,\"result\":[0,{\"00:0E:58:A1:00:04\":{\"ipaddrs\":[\"192.168.77.147\"],\"ip6addrs\":[],\"name\":\"sonos-wired.lan\"},\"00:11:32:A1:00:01\":{\"ipaddrs\":[\"192.168.77.121\"],\"ip6addrs\":[],\"name\":\"nas.lan\"},\"00:17:88:A1:00:02\":{\"ipaddrs\":[\"192.168.77.242\"],\"ip6addrs\":[],\"name\":\"hue-bridge.lan\"},\"00:80:77:A1:00:06\":{\"ipaddrs\":[\"192.168.77.55\"],\"ip6addrs\":[\"fe80::280:77ff:fea1:6\"]},\"02:00:00:A1:00:05\":{\"ipaddrs\":[\"192.168.77.122\"],\"ip6addrs\":[],\"name\":\"desktop.lan\"},\"02:00:00:A1:00:07\":{\"ipaddrs\":[\"192.168.77.56\"],\"ip6addrs\":[\"fe80::ff:fea1:7\"],\"name\":\"homeserver.lan\"},\"02:00:00:B2:00:03\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::ff:feb2:3\"]},\"02:5A:3C:B2:00:02\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::5a:3cff:feb2:2\"]},\"18:B4:30:B2:00:05\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::1ab4:30ff:feb2:5\"]},\"24:0A:C4:B2:00:04\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::260a:c4ff:feb2:4\"]},\"52:54:00:77:00:01\":{\"ipaddrs\":[\"192.168.77.1\"],\"ip6addrs\":[\"fe80::5054:ff:fe77:1\"],\"name\":\"OpenWrt.lan\"},\"52:54:00:77:00:02\":{\"ipaddrs\":[\"10.0.2.15\"],\"ip6addrs\":[\"fe80::5054:ff:fe77:2\"]},\"52:55:0A:00:02:02\":{\"ipaddrs\":[\"10.0.2.2\"],\"ip6addrs\":[]},\"52:55:0A:00:02:03\":{\"ipaddrs\":[\"10.0.2.3\"],\"ip6addrs\":[]},\"52:56:00:00:00:02\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::2\"]},\"9C:8E:CD:A1:00:08\":{\"ipaddrs\":[\"192.168.77.134\"],\"ip6addrs\":[]},\"A8:23:FE:A1:00:09\":{\"ipaddrs\":[\"192.168.77.213\"],\"ip6addrs\":[],\"name\":\"tv.lan\"},\"DC:A6:32:A1:00:03\":{\"ipaddrs\":[\"192.168.77.140\"],\"ip6addrs\":[],\"name\":\"raspberrypi.lan\"},\"F0:18:98:B2:00:01\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::f218:98ff:feb2:1\"]},\"FA:F7:CE:31:0D:33\":{\"ipaddrs\":[\"192.168.77.2\"],\"ip6addrs\":[]}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 18,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000002",
+      "luci-rpc",
+      "getDHCPLeases",
+      {
+       "family": 4
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":18,\"result\":[0,{\"dhcp_leases\":[{\"expires\":43182,\"hostname\":\"tv\",\"macaddr\":\"A8:23:FE:A1:00:09\",\"ipaddr\":\"192.168.77.213\"},{\"expires\":43182,\"macaddr\":\"9C:8E:CD:A1:00:08\",\"ipaddr\":\"192.168.77.134\"},{\"expires\":43177,\"hostname\":\"desktop\",\"macaddr\":\"02:00:00:A1:00:05\",\"ipaddr\":\"192.168.77.122\"},{\"expires\":43174,\"hostname\":\"sonos-wired\",\"macaddr\":\"00:0E:58:A1:00:04\",\"ipaddr\":\"192.168.77.147\"},{\"expires\":43171,\"hostname\":\"raspberrypi\",\"macaddr\":\"DC:A6:32:A1:00:03\",\"ipaddr\":\"192.168.77.140\"},{\"expires\":43167,\"hostname\":\"hue-bridge\",\"macaddr\":\"00:17:88:A1:00:02\",\"ipaddr\":\"192.168.77.242\"},{\"expires\":43164,\"hostname\":\"nas\",\"macaddr\":\"00:11:32:A1:00:01\",\"ipaddr\":\"192.168.77.121\"}]}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 19,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000002",
+      "file",
+      "exec",
+      {
+       "command": "/sbin/ip",
+       "params": [
+        "-4",
+        "neigh",
+        "show"
+       ]
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":19,\"result\":[0,{\"code\":0,\"stdout\":\"192.168.77.56 dev br-lan lladdr 02:00:00:a1:00:07 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.122 dev br-lan lladdr 02:00:00:a1:00:05 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.140 dev br-lan lladdr dc:a6:32:a1:00:03 ref 1 used 0/0/0 probes 1 REACHABLE\\n10.0.2.3 dev eth1 lladdr 52:55:0a:00:02:03 used 0/0/0 probes 1 STALE\\n192.168.77.242 dev br-lan lladdr 00:17:88:a1:00:02 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.55 dev br-lan lladdr 00:80:77:a1:00:06 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.134 dev br-lan lladdr 9c:8e:cd:a1:00:08 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.121 dev br-lan lladdr 00:11:32:a1:00:01 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.2 dev br-lan lladdr fa:f7:ce:31:0d:33 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.213 dev br-lan lladdr a8:23:fe:a1:00:09 ref 1 used 0/0/0 probes 1 REACHABLE\\n10.0.2.2 dev eth1 lladdr 52:55:0a:00:02:02 used 0/0/0 probes 1 STALE\\n192.168.77.147 dev br-lan lladdr 00:0e:58:a1:00:04 ref 1 used 0/0/0 probes 1 REACHABLE\\n\"}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 20,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000002",
+      "iwinfo",
+      "assoclist",
+      {
+       "device": "phy0-ap0"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":20,\"result\":[0,{\"results\":[{\"mac\":\"02:5A:3C:B2:00:02\",\"signal\":-20,\"signal_avg\":-20,\"noise\":0,\"inactive\":7340,\"connected_time\":10,\"thr\":750,\"authorized\":true,\"authenticated\":true,\"preamble\":\"short\",\"wme\":true,\"mfp\":false,\"tdls\":false,\"mesh llid\":0,\"mesh plid\":0,\"mesh plink\":\"\",\"mesh local PS\":\"\",\"mesh peer PS\":\"\",\"mesh non-peer PS\":\"\",\"rx\":{\"drop_misc\":0,\"packets\":13,\"bytes\":1474,\"ht\":true,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":13000,\"mcs\":8,\"40mhz\":false,\"short_gi\":false},\"tx\":{\"failed\":0,\"retries\":0,\"packets\":5,\"bytes\":538,\"ht\":false,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":1000}},{\"mac\":\"18:B4:30:B2:00:05\",\"signal\":-20,\"signal_avg\":-20,\"noise\":0,\"inactive\":7150,\"connected_time\":10,\"thr\":750,\"authorized\":true,\"authenticated\":true,\"preamble\":\"short\",\"wme\":true,\"mfp\":false,\"tdls\":false,\"mesh llid\":0,\"mesh plid\":0,\"mesh plink\":\"\",\"mesh local PS\":\"\",\"mesh peer PS\":\"\",\"mesh non-peer PS\":\"\",\"rx\":{\"drop_misc\":0,\"packets\":13,\"bytes\":1474,\"ht\":true,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":14400,\"mcs\":1,\"40mhz\":false,\"short_gi\":true},\"tx\":{\"failed\":0,\"retries\":0,\"packets\":5,\"bytes\":538,\"ht\":false,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":1000}},{\"mac\":\"F0:18:98:B2:00:01\",\"signal\":-20,\"signal_avg\":-20,\"noise\":0,\"inactive\":6810,\"connected_time\":9,\"thr\":750,\"authorized\":true,\"authenticated\":true,\"preamble\":\"short\",\"wme\":true,\"mfp\":false,\"tdls\":false,\"mesh llid\":0,\"mesh plid\":0,\"mesh plink\":\"\",\"mesh local PS\":\"\",\"mesh peer PS\":\"\",\"mesh non-peer PS\":\"\",\"rx\":{\"drop_misc\":0,\"packets\":13,\"bytes\":1474,\"ht\":true,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":19500,\"mcs\":2,\"40mhz\":false,\"short_gi\":false},\"tx\":{\"failed\":0,\"retries\":0,\"packets\":5,\"bytes\":538,\"ht\":false,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":1000}},{\"mac\":\"02:00:00:B2:00:03\",\"signal\":-20,\"signal_avg\":-20,\"noise\":0,\"inactive\":6380,\"connected_time\":9,\"thr\":750,\"authorized\":true,\"authenticated\":true,\"preamble\":\"short\",\"wme\":true,\"mfp\":false,\"tdls\":false,\"mesh llid\":0,\"mesh plid\":0,\"mesh plink\":\"\",\"mesh local PS\":\"\",\"mesh peer PS\":\"\",\"mesh non-peer PS\":\"\",\"rx\":{\"drop_misc\":0,\"packets\":13,\"bytes\":1474,\"ht\":true,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":14400,\"mcs\":1,\"40mhz\":false,\"short_gi\":true},\"tx\":{\"failed\":0,\"retries\":0,\"packets\":5,\"bytes\":538,\"ht\":false,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":1000}},{\"mac\":\"24:0A:C4:B2:00:04\",\"signal\":-20,\"signal_avg\":-20,\"noise\":0,\"inactive\":4750,\"connected_time\":8,\"thr\":750,\"authorized\":true,\"authenticated\":true,\"preamble\":\"short\",\"wme\":true,\"mfp\":false,\"tdls\":false,\"mesh llid\":0,\"mesh plid\":0,\"mesh plink\":\"\",\"mesh local PS\":\"\",\"mesh peer PS\":\"\",\"mesh non-peer PS\":\"\",\"rx\":{\"drop_misc\":0,\"packets\":13,\"bytes\":1474,\"ht\":true,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":14400,\"mcs\":1,\"40mhz\":false,\"short_gi\":true},\"tx\":{\"failed\":0,\"retries\":0,\"packets\":5,\"bytes\":538,\"ht\":false,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":1000}}]}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 21,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000002",
+      "uci",
+      "get",
+      {
+       "config": "network",
+       "type": "interface"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":21,\"result\":[6]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 22,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000002",
+      "luci-rpc",
+      "getBoardJSON",
+      {}
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":22,\"result\":[0,{\"model\":{\"id\":\"example-board-x1\",\"name\":\"Example Board X1\"},\"network\":{\"lan\":{\"device\":\"eth0\",\"protocol\":\"static\"},\"wan\":{\"device\":\"eth1\",\"protocol\":\"dhcp\"}},\"wlan\":{\"phy0\":{\"path\":\"virtual/mac80211_hwsim/hwsim0\",\"info\":{\"antenna_rx\":0,\"antenna_tx\":0,\"bands\":{\"2G\":{\"ht\":true,\"he\":true,\"eht\":true,\"max_width\":40,\"modes\":[\"NOHT\",\"HT20\",\"HE20\",\"EHT20\",\"HT40\",\"HE40\",\"EHT40\"],\"default_channel\":1},\"5G\":{\"ht\":true,\"vht\":true,\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HT20\",\"VHT20\",\"HE20\",\"EHT20\",\"HT40\",\"VHT40\",\"HE40\",\"EHT40\",\"VHT80\",\"HE80\",\"EHT80\",\"VHT160\",\"HE160\",\"EHT160\"],\"default_channel\":36},\"6G\":{\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HE20\",\"EHT20\",\"HE40\",\"EHT40\",\"HE80\",\"EHT80\",\"HE160\",\"EHT160\",\"EHT320\"]}},\"radios\":[]}},\"phy1\":{\"path\":\"virtual/mac80211_hwsim/hwsim1\",\"info\":{\"antenna_rx\":0,\"antenna_tx\":0,\"bands\":{\"2G\":{\"ht\":true,\"he\":true,\"eht\":true,\"max_width\":40,\"modes\":[\"NOHT\",\"HT20\",\"HE20\",\"EHT20\",\"HT40\",\"HE40\",\"EHT40\"],\"default_channel\":1},\"5G\":{\"ht\":true,\"vht\":true,\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HT20\",\"VHT20\",\"HE20\",\"EHT20\",\"HT40\",\"VHT40\",\"HE40\",\"EHT40\",\"VHT80\",\"HE80\",\"EHT80\",\"VHT160\",\"HE160\",\"EHT160\"],\"default_channel\":36},\"6G\":{\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HE20\",\"EHT20\",\"HE40\",\"EHT40\",\"HE80\",\"EHT80\",\"HE160\",\"EHT160\",\"EHT320\"]}},\"radios\":[]}},\"phy2\":{\"path\":\"virtual/mac80211_hwsim/hwsim2\",\"info\":{\"antenna_rx\":0,\"antenna_tx\":0,\"bands\":{\"2G\":{\"ht\":true,\"he\":true,\"eht\":true,\"max_width\":40,\"modes\":[\"NOHT\",\"HT20\",\"HE20\",\"EHT20\",\"HT40\",\"HE40\",\"EHT40\"],\"default_channel\":1},\"5G\":{\"ht\":true,\"vht\":true,\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HT20\",\"VHT20\",\"HE20\",\"EHT20\",\"HT40\",\"VHT40\",\"HE40\",\"EHT40\",\"VHT80\",\"HE80\",\"EHT80\",\"VHT160\",\"HE160\",\"EHT160\"],\"default_channel\":36},\"6G\":{\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HE20\",\"EHT20\",\"HE40\",\"EHT40\",\"HE80\",\"EHT80\",\"HE160\",\"EHT160\",\"EHT320\"]}},\"radios\":[]}},\"phy3\":{\"path\":\"virtual/mac80211_hwsim/hwsim3\",\"info\":{\"antenna_rx\":0,\"antenna_tx\":0,\"bands\":{\"2G\":{\"ht\":true,\"he\":true,\"eht\":true,\"max_width\":40,\"modes\":[\"NOHT\",\"HT20\",\"HE20\",\"EHT20\",\"HT40\",\"HE40\",\"EHT40\"],\"default_channel\":1},\"5G\":{\"ht\":true,\"vht\":true,\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HT20\",\"VHT20\",\"HE20\",\"EHT20\",\"HT40\",\"VHT40\",\"HE40\",\"EHT40\",\"VHT80\",\"HE80\",\"EHT80\",\"VHT160\",\"HE160\",\"EHT160\"],\"default_channel\":36},\"6G\":{\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HE20\",\"EHT20\",\"HE40\",\"EHT40\",\"HE80\",\"EHT80\",\"HE160\",\"EHT160\",\"EHT320\"]}},\"radios\":[]}},\"phy4\":{\"path\":\"virtual/mac80211_hwsim/hwsim4\",\"info\":{\"antenna_rx\":0,\"antenna_tx\":0,\"bands\":{\"2G\":{\"ht\":true,\"he\":true,\"eht\":true,\"max_width\":40,\"modes\":[\"NOHT\",\"HT20\",\"HE20\",\"EHT20\",\"HT40\",\"HE40\",\"EHT40\"],\"default_channel\":1},\"5G\":{\"ht\":true,\"vht\":true,\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HT20\",\"VHT20\",\"HE20\",\"EHT20\",\"HT40\",\"VHT40\",\"HE40\",\"EHT40\",\"VHT80\",\"HE80\",\"EHT80\",\"VHT160\",\"HE160\",\"EHT160\"],\"default_channel\":36},\"6G\":{\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HE20\",\"EHT20\",\"HE40\",\"EHT40\",\"HE80\",\"EHT80\",\"HE160\",\"EHT160\",\"EHT320\"]}},\"radios\":[]}},\"phy5\":{\"path\":\"virtual/mac80211_hwsim/hwsim5\",\"info\":{\"antenna_rx\":0,\"antenna_tx\":0,\"bands\":{\"2G\":{\"ht\":true,\"he\":true,\"eht\":true,\"max_width\":40,\"modes\":[\"NOHT\",\"HT20\",\"HE20\",\"EHT20\",\"HT40\",\"HE40\",\"EHT40\"],\"default_channel\":1},\"5G\":{\"ht\":true,\"vht\":true,\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HT20\",\"VHT20\",\"HE20\",\"EHT20\",\"HT40\",\"VHT40\",\"HE40\",\"EHT40\",\"VHT80\",\"HE80\",\"EHT80\",\"VHT160\",\"HE160\",\"EHT160\"],\"default_channel\":36},\"6G\":{\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HE20\",\"EHT20\",\"HE40\",\"EHT40\",\"HE80\",\"EHT80\",\"HE160\",\"EHT160\",\"EHT320\"]}},\"radios\":[]}},\"phy6\":{\"path\":\"virtual/mac80211_hwsim/hwsim6\",\"info\":{\"antenna_rx\":0,\"antenna_tx\":0,\"bands\":{\"2G\":{\"ht\":true,\"he\":true,\"eht\":true,\"max_width\":40,\"modes\":[\"NOHT\",\"HT20\",\"HE20\",\"EHT20\",\"HT40\",\"HE40\",\"EHT40\"],\"default_channel\":1},\"5G\":{\"ht\":true,\"vht\":true,\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HT20\",\"VHT20\",\"HE20\",\"EHT20\",\"HT40\",\"VHT40\",\"HE40\",\"EHT40\",\"VHT80\",\"HE80\",\"EHT80\",\"VHT160\",\"HE160\",\"EHT160\"],\"default_channel\":36},\"6G\":{\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HE20\",\"EHT20\",\"HE40\",\"EHT40\",\"HE80\",\"EHT80\",\"HE160\",\"EHT160\",\"EHT320\"]}},\"radios\":[]}},\"phy7\":{\"path\":\"virtual/mac80211_hwsim/hwsim7\",\"info\":{\"antenna_rx\":0,\"antenna_tx\":0,\"bands\":{\"2G\":{\"ht\":true,\"he\":true,\"eht\":true,\"max_width\":40,\"modes\":[\"NOHT\",\"HT20\",\"HE20\",\"EHT20\",\"HT40\",\"HE40\",\"EHT40\"],\"default_channel\":1},\"5G\":{\"ht\":true,\"vht\":true,\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HT20\",\"VHT20\",\"HE20\",\"EHT20\",\"HT40\",\"VHT40\",\"HE40\",\"EHT40\",\"VHT80\",\"HE80\",\"EHT80\",\"VHT160\",\"HE160\",\"EHT160\"],\"default_channel\":36},\"6G\":{\"he\":true,\"eht\":true,\"max_width\":160,\"modes\":[\"NOHT\",\"HE20\",\"EHT20\",\"HE40\",\"EHT40\",\"HE80\",\"EHT80\",\"HE160\",\"EHT160\",\"EHT320\"]}},\"radios\":[]}}}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 23,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000002",
+      "file",
+      "exec",
+      {
+       "command": "/usr/bin/arp-scan",
+       "params": [
+        "--version"
+       ]
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":23,\"result\":[0,{\"code\":0,\"stdout\":\"arp-scan 1.10.0\\n\\nCopyright (C) 2005-2022 Roy Hills\\nLicense GPLv3+: GNU GPL version 3 or later <https://gnu.org/licenses/gpl.html>\\nThis is free software: you are free to change and redistribute it.\\nThere is NO WARRANTY, to the extent permitted by law.\\n\\nlibpcap version 1.10.7 (64-bit time_t, with TPACKET_V3)\\n\"}]}"
    }
   ]
  }

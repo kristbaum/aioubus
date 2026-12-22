@@ -1,0 +1,21 @@
+{
+  "source": "captured from OpenWrt 25.12.7 via nginx-mod-ubus-1.30.7-r1 (QEMU x86-64, mac80211_hwsim)",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "call",
+    "params": [
+      "00000000000000000000000000000001",
+      "file",
+      "exec",
+      {
+        "command": "/usr/bin/arp-scan",
+        "params": [
+          "--version"
+        ]
+      }
+    ]
+  },
+  "http_status": 200,
+  "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":[0,{\"code\":0,\"stdout\":\"arp-scan 1.10.0\\n\\nCopyright (C) 2005-2022 Roy Hills\\nLicense GPLv3+: GNU GPL version 3 or later <https://gnu.org/licenses/gpl.html>\\nThis is free software: you are free to change and redistribute it.\\nThere is NO WARRANTY, to the extent permitted by law.\\n\\nlibpcap version 1.10.7 (64-bit time_t, with TPACKET_V3)\\n\"}]}"
+}

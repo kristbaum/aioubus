@@ -2,8 +2,10 @@
 
 Fixture files under ``tests/fixtures/openwrt-*`` are raw HTTP bodies captured
 from real OpenWrt releases (see ``scripts/capture_fixtures.py``);
-``openwrt-25.12.5-hwsim`` comes from the QEMU lab in ``real_test/``, with
-virtual radios and associated stations. Files under
+``openwrt-25.12.7``, ``openwrt-25.12.7-nginx`` and ``openwrt-25.12.5-hwsim``
+come from the QEMU lab in ``real_test/``, with virtual radios and associated
+stations; ``openwrt-25.12.7-lab`` holds recordings of the live scenarios
+(``test_lab_replay.py``). Files under
 ``tests/fixtures/derived`` were written from the cited upstream source where
 no live capture was possible.
 
@@ -32,7 +34,13 @@ if TYPE_CHECKING:
 
 FIXTURES = Path(__file__).parent / "fixtures"
 LATEST = "openwrt-25.12.5"
-RELEASES = ("openwrt-25.12.5", "openwrt-24.10.8", "openwrt-24.10.8-nginx")
+RELEASES = (
+    "openwrt-25.12.7",
+    "openwrt-25.12.7-nginx",
+    "openwrt-25.12.5",
+    "openwrt-24.10.8",
+    "openwrt-24.10.8-nginx",
+)
 
 USERNAME = "root"
 PASSWORD = "s3cret-Pa55word"

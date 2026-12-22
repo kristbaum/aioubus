@@ -1,0 +1,19 @@
+{
+  "source": "captured from OpenWrt 25.12.7 via nginx-mod-ubus-1.30.7-r1 (QEMU x86-64, mac80211_hwsim)",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "call",
+    "params": [
+      "00000000000000000000000000000000",
+      "session",
+      "login",
+      {
+        "username": "hass",
+        "password": "<redacted>"
+      }
+    ]
+  },
+  "http_status": 200,
+  "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":[0,{\"ubus_rpc_session\":\"00000000000000000000000000000003\",\"timeout\":300,\"expires\":300,\"acls\":{\"access-group\":{\"aioubus\":[\"read\"]},\"file\":{\"/sbin/ip -4 neigh show\":[\"exec\"],\"/tmp/dhcp.leases\":[\"read\"],\"/usr/bin/arp-scan\":[\"exec\"]},\"ubus\":{\"dhcp\":[\"ipv4leases\"],\"file\":[\"read\",\"exec\"],\"hostapd.*\":[\"get_clients\"],\"iwinfo\":[\"assoclist\"],\"luci-rpc\":[\"getHostHints\",\"getDHCPLeases\",\"getWirelessDevices\",\"getNetworkDevices\",\"getBoardJSON\"],\"system\":[\"board\"],\"uci\":[\"get\"]},\"uci\":{\"dhcp\":[\"read\"],\"firewall\":[\"read\"],\"wireless\":[\"read\"]}},\"data\":{\"username\":\"hass\"}}]}"
+}

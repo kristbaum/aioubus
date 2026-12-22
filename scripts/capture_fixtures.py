@@ -28,8 +28,10 @@ the restricted user, and a capture-only group granting root
 gets ``-32002`` for these calls: its login grants every ACL group, not every
 procedure.
 
-``openwrt-25.12.5-hwsim`` was captured from the QEMU lab with
-``real_test/lab.sh capture``. That command captures over uhttpd and over
+``openwrt-25.12.7``, ``openwrt-25.12.7-nginx`` and ``openwrt-25.12.5-hwsim``
+were captured from the QEMU lab with ``real_test/lab.sh capture``; the
+board's CPU and model (the host's, under QEMU) were then replaced with
+``Example CPU`` and ``Example Board X1``. That command captures over uhttpd and over
 nginx-mod-ubus (installed on port 8080 for the capture), and installs the
 capture-only group for its duration.
 """

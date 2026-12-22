@@ -1,0 +1,16 @@
+{
+  "source": "captured from OpenWrt 25.12.7 via uhttpd-mod-ubus (QEMU x86-64, mac80211_hwsim)",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "call",
+    "params": [
+      "00000000000000000000000000000001",
+      "luci-rpc",
+      "getDHCPLeases",
+      {}
+    ]
+  },
+  "http_status": 200,
+  "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":[0,{\"dhcp_leases\":[{\"expires\":43131,\"hostname\":\"tv\",\"macaddr\":\"A8:23:FE:A1:00:09\",\"ipaddr\":\"192.168.77.213\"},{\"expires\":43131,\"macaddr\":\"9C:8E:CD:A1:00:08\",\"ipaddr\":\"192.168.77.134\"},{\"expires\":43126,\"hostname\":\"desktop\",\"macaddr\":\"02:00:00:A1:00:05\",\"ipaddr\":\"192.168.77.122\"},{\"expires\":43123,\"hostname\":\"sonos-wired\",\"macaddr\":\"00:0E:58:A1:00:04\",\"ipaddr\":\"192.168.77.147\"},{\"expires\":43120,\"hostname\":\"raspberrypi\",\"macaddr\":\"DC:A6:32:A1:00:03\",\"ipaddr\":\"192.168.77.140\"},{\"expires\":43116,\"hostname\":\"hue-bridge\",\"macaddr\":\"00:17:88:A1:00:02\",\"ipaddr\":\"192.168.77.242\"},{\"expires\":43113,\"hostname\":\"nas\",\"macaddr\":\"00:11:32:A1:00:01\",\"ipaddr\":\"192.168.77.121\"}],\"dhcp6_leases\":[]}]}"
+}

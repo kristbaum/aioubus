@@ -1,0 +1,16 @@
+{
+  "source": "captured from OpenWrt 25.12.7 via nginx-mod-ubus-1.30.7-r1 (QEMU x86-64, mac80211_hwsim)",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "call",
+    "params": [
+      "00000000000000000000000000000003",
+      "system",
+      "board",
+      {}
+    ]
+  },
+  "http_status": 200,
+  "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":[0,{\"kernel\":\"6.12.122\",\"hostname\":\"OpenWrt\",\"system\":\"Example CPU\",\"model\":\"Example Board X1\",\"board_name\":\"example-board-x1\",\"rootfs_type\":\"ext4\",\"release\":{\"distribution\":\"OpenWrt\",\"version\":\"25.12.7\",\"firmware_url\":\"https://downloads.openwrt.org/\",\"revision\":\"r33553-be3d18fc70\",\"target\":\"x86/64\",\"description\":\"OpenWrt 25.12.7 r33553-be3d18fc70\",\"builddate\":\"1797698925\"}}]}"
+}

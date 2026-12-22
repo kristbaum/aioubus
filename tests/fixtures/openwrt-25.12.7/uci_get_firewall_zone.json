@@ -1,0 +1,19 @@
+{
+  "source": "captured from OpenWrt 25.12.7 via uhttpd-mod-ubus (QEMU x86-64, mac80211_hwsim)",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "call",
+    "params": [
+      "00000000000000000000000000000001",
+      "uci",
+      "get",
+      {
+        "config": "firewall",
+        "type": "zone"
+      }
+    ]
+  },
+  "http_status": 200,
+  "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":[0,{\"values\":{\"cfg02dc81\":{\".anonymous\":true,\".type\":\"zone\",\".name\":\"cfg02dc81\",\".index\":1,\"name\":\"lan\",\"network\":[\"lan\"],\"input\":\"ACCEPT\",\"output\":\"ACCEPT\",\"forward\":\"ACCEPT\"},\"cfg03dc81\":{\".anonymous\":true,\".type\":\"zone\",\".name\":\"cfg03dc81\",\".index\":2,\"name\":\"wan\",\"network\":[\"wan\",\"wan6\"],\"input\":\"REJECT\",\"output\":\"ACCEPT\",\"forward\":\"DROP\",\"masq\":\"1\",\"mtu_fix\":\"1\"}}}]}"
+}

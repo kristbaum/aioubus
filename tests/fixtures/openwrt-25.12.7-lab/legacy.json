@@ -1,0 +1,259 @@
+{
+ "source": "recorded from OpenWrt 25.12.7 (real_test/ QEMU lab, HTTP)",
+ "username": "olddocs",
+ "expect": {
+  "lan": {
+   "00:11:32:a1:00:01": "nas",
+   "00:17:88:a1:00:02": "hue-bridge",
+   "dc:a6:32:a1:00:03": "raspberrypi",
+   "00:0e:58:a1:00:04": "sonos-wired",
+   "02:00:00:a1:00:05": "desktop",
+   "9c:8e:cd:a1:00:08": "",
+   "a8:23:fe:a1:00:09": "tv"
+  },
+  "fixed": {
+   "00:80:77:a1:00:06": "",
+   "02:00:00:a1:00:07": "homeserver"
+  },
+  "wifi": {
+   "f0:18:98:b2:00:01": "iphone",
+   "02:5a:3c:b2:00:02": "android",
+   "02:00:00:b2:00:03": "laptop",
+   "24:0a:c4:b2:00:04": "esp32-sensor",
+   "18:b4:30:b2:00:05": "nest-thermostat"
+  },
+  "arp_scan": true
+ },
+ "scenarios": {
+  "legacy_acl": [
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000000",
+      "session",
+      "login",
+      {
+       "username": "olddocs",
+       "password": "<redacted>"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":[0,{\"ubus_rpc_session\":\"00000000000000000000000000000001\",\"timeout\":300,\"expires\":299,\"acls\":{\"access-group\":{\"hass\":[\"read\"],\"unauthenticated\":[\"read\"]},\"file\":{\"/tmp/dhcp.leases\":[\"read\"]},\"ubus\":{\"dhcp\":[\"ipv4leases\"],\"file\":[\"read\"],\"hostapd.*\":[\"get_clients\"],\"luci\":[\"getFeatures\"],\"session\":[\"access\",\"login\"],\"uci\":[\"get\"]}},\"data\":{\"username\":\"olddocs\"}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "uci",
+      "get",
+      {
+       "config": "dhcp",
+       "type": "dnsmasq"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":[6]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 3,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "file",
+      "read",
+      {
+       "path": "/tmp/dhcp.leases"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":[0,{\"data\":\"1797974018 a8:23:fe:a1:00:09 192.168.77.213 tv 01:a8:23:fe:a1:00:09\\n1797974018 9c:8e:cd:a1:00:08 192.168.77.134 * 01:9c:8e:cd:a1:00:08\\n1797974013 02:00:00:a1:00:05 192.168.77.122 desktop 01:02:00:00:a1:00:05\\n1797974010 00:0e:58:a1:00:04 192.168.77.147 sonos-wired 01:00:0e:58:a1:00:04\\n1797974007 dc:a6:32:a1:00:03 192.168.77.140 raspberrypi 01:dc:a6:32:a1:00:03\\n1797974003 00:17:88:a1:00:02 192.168.77.242 hue-bridge 01:00:17:88:a1:00:02\\n1797974000 00:11:32:a1:00:01 192.168.77.121 nas 01:00:11:32:a1:00:01\\n\"}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 4,
+     "method": "list"
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":4,\"result\":[\"container\",\"dhcp\",\"dnsmasq\",\"dnsmasq.dns\",\"file\",\"hostapd\",\"hostapd-auth\",\"hostapd.phy0-ap0\",\"hotplug.button\",\"hotplug.dhcp\",\"hotplug.ieee80211\",\"hotplug.iface\",\"hotplug.leds\",\"hotplug.neigh\",\"hotplug.net\",\"hotplug.ntp\",\"hotplug.tftp\",\"iwinfo\",\"log\",\"luci\",\"luci-rpc\",\"network\",\"network.device\",\"network.interface\",\"network.interface.lan\",\"network.interface.loopback\",\"network.interface.wan\",\"network.interface.wan6\",\"network.rrdns\",\"network.wireless\",\"odhcp6c.eth1\",\"rc\",\"rpc-sys\",\"service\",\"session\",\"system\",\"uci\",\"wpa_supplicant\",\"wpa_supplicant.phy1-sta0\",\"wpa_supplicant.phy2-sta0\",\"wpa_supplicant.phy3-sta0\",\"wpa_supplicant.phy4-sta0\",\"wpa_supplicant.phy5-sta0\"]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 5,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "uci",
+      "get",
+      {
+       "config": "firewall",
+       "type": "zone"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":5,\"result\":[6]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 6,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "hostapd.phy0-ap0",
+      "get_clients",
+      {}
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":6,\"result\":[0,{\"freq\":2412,\"clients\":{\"24:0a:c4:b2:00:04\":{\"auth\":true,\"assoc\":true,\"authorized\":true,\"preauth\":false,\"wds\":false,\"wmm\":true,\"ht\":true,\"vht\":false,\"he\":false,\"wps\":false,\"mfp\":false,\"mbo\":false,\"rrm\":[0,0,0,0,0],\"extended_capabilities\":[4,0,74,2,1,64,0,64,0,1],\"aid\":5,\"bytes\":{\"rx\":1474,\"tx\":538},\"airtime\":{\"rx\":0,\"tx\":0},\"packets\":{\"rx\":13,\"tx\":5},\"rate\":{\"rx\":1440000,\"tx\":100000},\"signal\":-20,\"capabilities\":{}},\"02:00:00:b2:00:03\":{\"auth\":true,\"assoc\":true,\"authorized\":true,\"preauth\":false,\"wds\":false,\"wmm\":true,\"ht\":true,\"vht\":false,\"he\":false,\"wps\":false,\"mfp\":false,\"mbo\":false,\"rrm\":[0,0,0,0,0],\"extended_capabilities\":[4,0,74,2,1,64,0,64,0,1],\"aid\":4,\"bytes\":{\"rx\":1474,\"tx\":538},\"airtime\":{\"rx\":0,\"tx\":0},\"packets\":{\"rx\":13,\"tx\":5},\"rate\":{\"rx\":1440000,\"tx\":100000},\"signal\":-20,\"capabilities\":{}},\"f0:18:98:b2:00:01\":{\"auth\":true,\"assoc\":true,\"authorized\":true,\"preauth\":false,\"wds\":false,\"wmm\":true,\"ht\":true,\"vht\":false,\"he\":false,\"wps\":false,\"mfp\":false,\"mbo\":false,\"rrm\":[0,0,0,0,0],\"extended_capabilities\":[4,0,74,2,1,64,0,64,0,1],\"aid\":3,\"bytes\":{\"rx\":1474,\"tx\":538},\"airtime\":{\"rx\":0,\"tx\":0},\"packets\":{\"rx\":13,\"tx\":5},\"rate\":{\"rx\":1950000,\"tx\":100000},\"signal\":-20,\"capabilities\":{}},\"18:b4:30:b2:00:05\":{\"auth\":true,\"assoc\":true,\"authorized\":true,\"preauth\":false,\"wds\":false,\"wmm\":true,\"ht\":true,\"vht\":false,\"he\":false,\"wps\":false,\"mfp\":false,\"mbo\":false,\"rrm\":[0,0,0,0,0],\"extended_capabilities\":[4,0,74,2,1,64,0,64,0,1],\"aid\":2,\"bytes\":{\"rx\":1474,\"tx\":538},\"airtime\":{\"rx\":0,\"tx\":0},\"packets\":{\"rx\":13,\"tx\":5},\"rate\":{\"rx\":1440000,\"tx\":100000},\"signal\":-20,\"capabilities\":{}},\"02:5a:3c:b2:00:02\":{\"auth\":true,\"assoc\":true,\"authorized\":true,\"preauth\":false,\"wds\":false,\"wmm\":true,\"ht\":true,\"vht\":false,\"he\":false,\"wps\":false,\"mfp\":false,\"mbo\":false,\"rrm\":[0,0,0,0,0],\"extended_capabilities\":[4,0,74,2,1,64,0,64,0,1],\"aid\":1,\"bytes\":{\"rx\":1474,\"tx\":538},\"airtime\":{\"rx\":0,\"tx\":0},\"packets\":{\"rx\":13,\"tx\":5},\"rate\":{\"rx\":1300000,\"tx\":100000},\"signal\":-20,\"capabilities\":{}}}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 7,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "uci",
+      "get",
+      {
+       "config": "network",
+       "type": "interface"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":[6]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 8,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "uci",
+      "get",
+      {
+       "config": "dhcp",
+       "type": "dnsmasq"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":8,\"result\":[6]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 9,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "file",
+      "read",
+      {
+       "path": "/tmp/dhcp.leases"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":[0,{\"data\":\"1797974018 a8:23:fe:a1:00:09 192.168.77.213 tv 01:a8:23:fe:a1:00:09\\n1797974018 9c:8e:cd:a1:00:08 192.168.77.134 * 01:9c:8e:cd:a1:00:08\\n1797974013 02:00:00:a1:00:05 192.168.77.122 desktop 01:02:00:00:a1:00:05\\n1797974010 00:0e:58:a1:00:04 192.168.77.147 sonos-wired 01:00:0e:58:a1:00:04\\n1797974007 dc:a6:32:a1:00:03 192.168.77.140 raspberrypi 01:dc:a6:32:a1:00:03\\n1797974003 00:17:88:a1:00:02 192.168.77.242 hue-bridge 01:00:17:88:a1:00:02\\n1797974000 00:11:32:a1:00:01 192.168.77.121 nas 01:00:11:32:a1:00:01\\n\"}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 10,
+     "method": "list"
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":10,\"result\":[\"container\",\"dhcp\",\"dnsmasq\",\"dnsmasq.dns\",\"file\",\"hostapd\",\"hostapd-auth\",\"hostapd.phy0-ap0\",\"hotplug.button\",\"hotplug.dhcp\",\"hotplug.ieee80211\",\"hotplug.iface\",\"hotplug.leds\",\"hotplug.neigh\",\"hotplug.net\",\"hotplug.ntp\",\"hotplug.tftp\",\"iwinfo\",\"log\",\"luci\",\"luci-rpc\",\"network\",\"network.device\",\"network.interface\",\"network.interface.lan\",\"network.interface.loopback\",\"network.interface.wan\",\"network.interface.wan6\",\"network.rrdns\",\"network.wireless\",\"odhcp6c.eth1\",\"rc\",\"rpc-sys\",\"service\",\"session\",\"system\",\"uci\",\"wpa_supplicant\",\"wpa_supplicant.phy1-sta0\",\"wpa_supplicant.phy2-sta0\",\"wpa_supplicant.phy3-sta0\",\"wpa_supplicant.phy4-sta0\",\"wpa_supplicant.phy5-sta0\"]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 11,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "uci",
+      "get",
+      {
+       "config": "firewall",
+       "type": "zone"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":11,\"result\":[6]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 12,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "hostapd.phy0-ap0",
+      "get_clients",
+      {}
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":12,\"result\":[0,{\"freq\":2412,\"clients\":{\"24:0a:c4:b2:00:04\":{\"auth\":true,\"assoc\":true,\"authorized\":true,\"preauth\":false,\"wds\":false,\"wmm\":true,\"ht\":true,\"vht\":false,\"he\":false,\"wps\":false,\"mfp\":false,\"mbo\":false,\"rrm\":[0,0,0,0,0],\"extended_capabilities\":[4,0,74,2,1,64,0,64,0,1],\"aid\":5,\"bytes\":{\"rx\":1474,\"tx\":538},\"airtime\":{\"rx\":0,\"tx\":0},\"packets\":{\"rx\":13,\"tx\":5},\"rate\":{\"rx\":1440000,\"tx\":100000},\"signal\":-20,\"capabilities\":{}},\"02:00:00:b2:00:03\":{\"auth\":true,\"assoc\":true,\"authorized\":true,\"preauth\":false,\"wds\":false,\"wmm\":true,\"ht\":true,\"vht\":false,\"he\":false,\"wps\":false,\"mfp\":false,\"mbo\":false,\"rrm\":[0,0,0,0,0],\"extended_capabilities\":[4,0,74,2,1,64,0,64,0,1],\"aid\":4,\"bytes\":{\"rx\":1474,\"tx\":538},\"airtime\":{\"rx\":0,\"tx\":0},\"packets\":{\"rx\":13,\"tx\":5},\"rate\":{\"rx\":1440000,\"tx\":100000},\"signal\":-20,\"capabilities\":{}},\"f0:18:98:b2:00:01\":{\"auth\":true,\"assoc\":true,\"authorized\":true,\"preauth\":false,\"wds\":false,\"wmm\":true,\"ht\":true,\"vht\":false,\"he\":false,\"wps\":false,\"mfp\":false,\"mbo\":false,\"rrm\":[0,0,0,0,0],\"extended_capabilities\":[4,0,74,2,1,64,0,64,0,1],\"aid\":3,\"bytes\":{\"rx\":1474,\"tx\":538},\"airtime\":{\"rx\":0,\"tx\":0},\"packets\":{\"rx\":13,\"tx\":5},\"rate\":{\"rx\":1950000,\"tx\":100000},\"signal\":-20,\"capabilities\":{}},\"18:b4:30:b2:00:05\":{\"auth\":true,\"assoc\":true,\"authorized\":true,\"preauth\":false,\"wds\":false,\"wmm\":true,\"ht\":true,\"vht\":false,\"he\":false,\"wps\":false,\"mfp\":false,\"mbo\":false,\"rrm\":[0,0,0,0,0],\"extended_capabilities\":[4,0,74,2,1,64,0,64,0,1],\"aid\":2,\"bytes\":{\"rx\":1474,\"tx\":538},\"airtime\":{\"rx\":0,\"tx\":0},\"packets\":{\"rx\":13,\"tx\":5},\"rate\":{\"rx\":1440000,\"tx\":100000},\"signal\":-20,\"capabilities\":{}},\"02:5a:3c:b2:00:02\":{\"auth\":true,\"assoc\":true,\"authorized\":true,\"preauth\":false,\"wds\":false,\"wmm\":true,\"ht\":true,\"vht\":false,\"he\":false,\"wps\":false,\"mfp\":false,\"mbo\":false,\"rrm\":[0,0,0,0,0],\"extended_capabilities\":[4,0,74,2,1,64,0,64,0,1],\"aid\":1,\"bytes\":{\"rx\":1474,\"tx\":538},\"airtime\":{\"rx\":0,\"tx\":0},\"packets\":{\"rx\":13,\"tx\":5},\"rate\":{\"rx\":1300000,\"tx\":100000},\"signal\":-20,\"capabilities\":{}}}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 13,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "uci",
+      "get",
+      {
+       "config": "network",
+       "type": "interface"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":13,\"result\":[6]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 14,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "uci",
+      "get",
+      {
+       "config": "dhcp",
+       "type": "dnsmasq"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":14,\"result\":[6]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 15,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "file",
+      "read",
+      {
+       "path": "/tmp/dhcp.leases"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":15,\"result\":[0,{\"data\":\"1797974018 a8:23:fe:a1:00:09 192.168.77.213 tv 01:a8:23:fe:a1:00:09\\n1797974018 9c:8e:cd:a1:00:08 192.168.77.134 * 01:9c:8e:cd:a1:00:08\\n1797974013 02:00:00:a1:00:05 192.168.77.122 desktop 01:02:00:00:a1:00:05\\n1797974010 00:0e:58:a1:00:04 192.168.77.147 sonos-wired 01:00:0e:58:a1:00:04\\n1797974007 dc:a6:32:a1:00:03 192.168.77.140 raspberrypi 01:dc:a6:32:a1:00:03\\n1797974003 00:17:88:a1:00:02 192.168.77.242 hue-bridge 01:00:17:88:a1:00:02\\n1797974000 00:11:32:a1:00:01 192.168.77.121 nas 01:00:11:32:a1:00:01\\n\"}]}"
+   }
+  ]
+ }
+}

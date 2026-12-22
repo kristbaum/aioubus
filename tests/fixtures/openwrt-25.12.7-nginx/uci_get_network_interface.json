@@ -1,0 +1,19 @@
+{
+  "source": "captured from OpenWrt 25.12.7 via nginx-mod-ubus-1.30.7-r1 (QEMU x86-64, mac80211_hwsim)",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "call",
+    "params": [
+      "00000000000000000000000000000001",
+      "uci",
+      "get",
+      {
+        "config": "network",
+        "type": "interface"
+      }
+    ]
+  },
+  "http_status": 200,
+  "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":[0,{\"values\":{\"loopback\":{\".anonymous\":false,\".type\":\"interface\",\".name\":\"loopback\",\".index\":0,\"device\":\"lo\",\"proto\":\"static\",\"ipaddr\":[\"127.0.0.1/8\"]},\"lan\":{\".anonymous\":false,\".type\":\"interface\",\".name\":\"lan\",\".index\":3,\"device\":\"br-lan\",\"proto\":\"static\",\"ipaddr\":\"192.168.77.1/24\",\"ip6assign\":\"60\"},\"wan\":{\".anonymous\":false,\".type\":\"interface\",\".name\":\"wan\",\".index\":4,\"device\":\"eth1\",\"proto\":\"dhcp\"},\"wan6\":{\".anonymous\":false,\".type\":\"interface\",\".name\":\"wan6\",\".index\":5,\"device\":\"eth1\",\"proto\":\"dhcpv6\"}}}]}"
+}

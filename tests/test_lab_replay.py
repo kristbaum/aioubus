@@ -51,4 +51,5 @@ async def test_replay(account: str, name: str, ubus: FakeUbus) -> None:
 def test_recordings_hold_no_secrets() -> None:
     text = "".join(p.read_text() for p in Path(FIXTURES / LAB).glob("*.json"))
     assert "testlab-" not in text  # the lab's passwords
+    assert "Ubuntu" not in text  # the host's QEMU machine name, see lab_recording
     assert '"password": "<redacted>"' in text

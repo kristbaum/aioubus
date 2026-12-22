@@ -1,0 +1,23 @@
+{
+  "source": "captured from OpenWrt 25.12.7 via nginx-mod-ubus-1.30.7-r1 (QEMU x86-64, mac80211_hwsim)",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "call",
+    "params": [
+      "00000000000000000000000000000001",
+      "file",
+      "exec",
+      {
+        "command": "/sbin/ip",
+        "params": [
+          "-4",
+          "neigh",
+          "show"
+        ]
+      }
+    ]
+  },
+  "http_status": 200,
+  "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":[0,{\"code\":0,\"stdout\":\"192.168.77.56 dev br-lan lladdr 02:00:00:a1:00:07 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.122 dev br-lan lladdr 02:00:00:a1:00:05 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.140 dev br-lan lladdr dc:a6:32:a1:00:03 ref 1 used 0/0/0 probes 1 REACHABLE\\n10.0.2.3 dev eth1 lladdr 52:55:0a:00:02:03 ref 1 used 0/0/0 probes 1 DELAY\\n192.168.77.242 dev br-lan lladdr 00:17:88:a1:00:02 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.55 dev br-lan lladdr 00:80:77:a1:00:06 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.134 dev br-lan lladdr 9c:8e:cd:a1:00:08 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.121 dev br-lan lladdr 00:11:32:a1:00:01 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.2 dev br-lan lladdr fa:f7:ce:31:0d:33 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.213 dev br-lan lladdr a8:23:fe:a1:00:09 used 0/0/0 probes 1 STALE\\n10.0.2.2 dev eth1 lladdr 52:55:0a:00:02:02 ref 1 used 0/0/0 probes 1 DELAY\\n192.168.77.147 dev br-lan lladdr 00:0e:58:a1:00:04 ref 1 used 0/0/0 probes 1 REACHABLE\\n\"}]}"
+}
