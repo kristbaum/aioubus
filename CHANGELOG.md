@@ -18,6 +18,19 @@ This project follows [Semantic Versioning](https://semver.org/).
   `uhttpd -m` writes), installs the `aioubus` ACL and `arp-scan`, and
   reloads rpcd instead of restarting it. A login from older Home Assistant
   docs is extended and keeps its password.
+- `get_presence(sources=...)`: limit a call to some of `wifi`, `arp` and
+  `neighbor`; with only `wifi`, nothing LAN-side is read.
+- `get_presence()` checks each call against the ACL from the login and
+  skips what it does not grant, instead of paying a re-login per denied
+  call (with the old Home Assistant docs ACL: 6 requests and no re-login
+  per poll, down from 24 requests with 4 re-logins; measured on 25.12.7). After a skip,
+  it logs in again at most every 10 minutes to pick up a changed ACL.
+- New: `Presence.status` and `check_capabilities()` report, per source and
+  input, why it does or does not work (`CapabilityReason`: `ok`,
+  `not_applicable`, `acl_denied`, `not_installed` with the package to
+  install, `missing_dependency`, `no_targets`, `error`). New exports:
+  `Capabilities`, `CapabilityReason`, `PresenceInput`, `PresenceSource`,
+  `SourceStatus`.
 - New: `openwrt/rpcd-acl-aioubus`, an OpenWrt package with the same ACL,
   user and login (not in an OpenWrt feed yet), with build and test notes.
 

@@ -34,8 +34,10 @@ import pytest
 from yarl import URL
 
 from aioubus import (
+    CapabilityReason,
     HostapdClient,
     HostHint,
+    PresenceSource,
     UbusCallError,
     UbusClient,
     UbusNotFoundError,
@@ -305,8 +307,16 @@ async def test_live_restricted_acl_presence() -> None:
             session=session,
         )
         presence = await client.get_presence()
-    assert log.logins() == 1, log.logins()
+        caps = await client.check_capabilities()
+    assert log.logins() == 2, log.logins()  # check_capabilities() logs in afresh
     assert presence.arp_scan_available == EXPECT_ARP_SCAN
+    for status in (presence.status, caps):
+        assert all(s.reason is CapabilityReason.OK for s in status.inputs.values()), status
+        if EXPECT_WIFI:
+            assert status.sources[PresenceSource.WIFI].reason is CapabilityReason.OK
+        if EXPECT_ARP_SCAN:
+            assert status.sources[PresenceSource.ARP].reason is CapabilityReason.OK
+            assert status.sources[PresenceSource.NEIGHBOR].reason is CapabilityReason.OK
     if EXPECT_WIFI:
         assert presence.wifi_available
         assert EXPECT_WIFI.keys() <= {
@@ -326,10 +336,13 @@ async def test_live_restricted_acl_presence() -> None:
 
 @pytest.mark.skipif(not os.environ.get("AIOUBUS_LIVE_LEGACY_USER"), reason="no legacy user")
 async def test_live_legacy_acl() -> None:
-    client = make_client(
-        os.environ["AIOUBUS_LIVE_LEGACY_USER"], os.environ["AIOUBUS_LIVE_LEGACY_PASSWORD"]
-    )
-    async with client:
+    log = RequestLog()
+    async with aiohttp.ClientSession(trace_configs=[log.trace]) as session:
+        client = make_client(
+            os.environ["AIOUBUS_LIVE_LEGACY_USER"],
+            os.environ["AIOUBUS_LIVE_LEGACY_PASSWORD"],
+            session=session,
+        )
         # `uci get dhcp` is denied: the lease file is read from its default path.
         leases = {lease.mac: lease for lease in await client.get_dnsmasq_leases()}
         for mac, name in EXPECT_WIRED.items():
@@ -342,3 +355,10 @@ async def test_live_legacy_acl() -> None:
         if EXPECT_WIFI:
             assert presence.wifi_available
             assert EXPECT_WIFI.keys() <= presence.clients.keys()
+            assert presence.status.sources[PresenceSource.WIFI].reason is CapabilityReason.OK
+        # The ACL is checked locally: nothing denied is sent, nothing re-logs in.
+        denied = CapabilityReason.ACL_DENIED
+        assert presence.status.sources[PresenceSource.ARP].reason is denied
+        assert presence.status.sources[PresenceSource.NEIGHBOR].reason is denied
+        await client.get_presence()
+    assert log.logins() == 1, log.logins()

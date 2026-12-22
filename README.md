@@ -276,6 +276,69 @@ one `arp-scan` per LAN device (up to 256 targets each; a scan of 74 targets
 took 1.6 s on an ath79 router). With the default ACL, root needs only
 `apk add arp-scan`. For other accounts, see the ACL section.
 
+#### Choosing sources, and checking what works
+
+```python
+from aioubus import CapabilityReason, PresenceSource
+
+# Only Wi-Fi, e.g. one config entry per AP: no LAN devices, neighbour
+# table or ARP scan are read.
+presence = await client.get_presence(sources={PresenceSource.WIFI})
+
+wifi = presence.status.sources[PresenceSource.WIFI]
+if not wifi.usable:
+    print(wifi.reason, wifi.package, sorted(wifi.missing))
+
+caps = await client.check_capabilities()  # e.g. once, in a setup flow
+for source, status in caps.sources.items():
+    print(source, status.reason)
+```
+
+`sources` takes `PresenceSource` members or their strings (`"wifi"`,
+`"arp"`, `"neighbor"`); the default is all three. An empty set, or an
+unknown name, raises `ValueError`.
+
+`get_presence()` checks every call against the ACL that rpcd returned at
+login and skips the calls it does not grant, instead of sending them: a
+denied procedure would cost a re-login each (see the ACL section). With the
+ACL from the old Home Assistant docs a poll is 6 requests and no re-login,
+instead of 24 requests with 4 re-logins. After calls were skipped,
+the client logs in again at most every 10 minutes, so an ACL that was
+widened on the router is picked up without a restart.
+
+`Presence.status` (a `Capabilities`) says what each part did in this call:
+`sources` has one `SourceStatus` per requested source, `inputs` one per
+piece of data those sources needed:
+
+| Input | What it is | Needed by |
+|---|---|---|
+| `host_hints` | `luci-rpc getHostHints` | ARP targets, names |
+| `dhcp_leases` | `luci-rpc getDHCPLeases` | ARP targets, names. Without it, names come from the dnsmasq lease file or odhcpd, which this status does not cover |
+| `network_devices` | `luci-rpc getNetworkDevices` | `arp` and `neighbor` (the LAN devices and the router's own addresses) |
+| `wan_config` | UCI `network`/`firewall` or `board.json` | `arp` and `neighbor` (which devices are WAN) |
+
+`SourceStatus.reason` is a `CapabilityReason`:
+
+| Reason | Meaning |
+|---|---|
+| `ok` | Worked |
+| `not_applicable` | Nothing to read, e.g. `wifi` on a router without an enabled AP interface. Not an error |
+| `acl_denied` | The account's ACL does not grant a call this needs; see the ACL section |
+| `not_installed` | A package is missing; `package` names it (`arp-scan`, `rpcd-mod-iwinfo`, `rpcd-mod-luci`, `rpcd-mod-file`) |
+| `missing_dependency` | Works itself, but an input it needs does not; `missing` lists the inputs |
+| `no_targets` | `arp` only: `arp-scan` works, but no address was known to scan |
+| `error` | The router answered with another error or a malformed payload |
+
+`usable` is true for `ok` and `no_targets`.
+
+`check_capabilities()` returns the same `Capabilities` for all sources
+without scanning: it logs in again (so the router's current ACL counts),
+runs `arp-scan --version` instead of a scan, and asks `list` which ubus
+objects exist. rpcd answers `list` regardless of the ACL, so a call that the
+ACL does not grant and whose object is missing is reported as
+`not_installed` with its package, not as `acl_denied`. In `get_presence()`
+that distinction is not made, to keep the poll at one round of requests.
+
 ### `get_iwinfo_assoclist(device)` and `list_wifi_ap_interfaces()`
 
 `iwinfo assoclist` for one wireless interface. Unlike `hostapd get_clients`,
@@ -674,8 +737,9 @@ How the ACL works:
 With this ACL, calls outside it raise `UbusPermissionError`. `file.read` of
 another path returns status 6 and is not retried; a procedure missing from
 `ubus` returns `-32002` and costs one re-login before the error is raised.
-For `get_presence()` that means: grant `iwinfo assoclist` (or `hostapd.*
-get_clients`), or every call pays for a re-login per AP interface.
+`get_presence()` and `check_capabilities()` avoid this: they skip what the
+ACL does not grant and report it as `acl_denied` in `Presence.status`. Other
+methods send the call and let the router decide.
 
 ## Presence and grace periods (`consider_home`)
 
@@ -747,6 +811,7 @@ Taken from the sources and from captured traffic (see *Verification* below):
 | `hostapd.* get_clients` (2.4 GHz AP, associated stations), `getWirelessDevices` with AP and station interfaces | Captured from 25.12.5 in the QEMU lab (`real_test/`), where the radios are virtual (`mac80211_hwsim`) and five stations really associate with hostapd, and exercised live by `tests/test_live.py`. Signal and rates there come from the simulator, not from a real driver. |
 | `iwinfo assoclist` | Field names checked against a response from a real radio on OpenWrt 25.12.6 (ath79), whose raw body was not kept; the fixture is derived from rpcd's `iwinfo.c` with synthetic values |
 | `file exec` (`ip -4 neigh show`, `arp-scan`), status 4 when arp-scan is missing, status 6 for a command line outside the ACL, root's default ACL (table above) | Output formats, statuses and ACL behaviour observed on OpenWrt 25.12.6 with arp-scan 1.10.0 (2026-11-01) and again on 25.12.7 (2026-12-22: status 4 for an allowed but missing path, 6 for a path outside the ACL, both without a re-login; `-32002` and one re-login for a procedure outside the ACL; glob patterns in paths); fixtures derived from rpcd's `file.c` with synthetic addresses, raw bodies not kept |
+| ACL checks and `Presence.status` | Live in the QEMU lab on 25.12.7 with three accounts: root and the `openwrt/setup.sh` account (every source and input `ok`), and an account with the ACL from the old Home Assistant docs (`wifi` `ok` via `hostapd`, the rest `acl_denied`, one login over two polls). Unit tests for every reason |
 | `get_presence()` rule | Field test on OpenWrt 25.12.6 (see *Presence and grace periods*); unit tests against the fixtures above; live in the QEMU lab on 25.12.7, with Wi-Fi stations and LAN fakes in all address profiles (DHCP, no hostname, fixed IP, quiet) |
 | `uci get network`/`firewall` shapes, `firewall` access for root | Shape as for other `uci get` captures; root's access to `firewall` not tested |
 | `hostapd.*` for wired 802.1X, 5 GHz, unauthorized stations, MFP | From source only (`hostapd/src/src/ap/ubus.c` in openwrt/openwrt, `luci.c` in openwrt/luci). The models keep the untouched payload in `raw`. |
