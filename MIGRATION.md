@@ -1,291 +1,202 @@
-# Migrating Home Assistant's `ubus` integration from `openwrt-ubus-rpc`
+# Moving Home Assistant's `ubus` integration to `get_presence()`
 
-This maps each `openwrt-ubus-rpc` call in
-`homeassistant/components/ubus/` to its `aioubus` replacement. It targets
-the config-entry version of the integration from
-[home-assistant/core#175799](https://github.com/home-assistant/core/pull/175799)
-(`coordinator.py`, `config_flow.py`, `device_tracker.py` with
-`ScannerEntity`). `device_tracker.py` needs no changes: it only reads
-`coordinator.data`.
+Home Assistant's OpenWrt (ubus) integration uses aioubus since
+[home-assistant/core#199226](https://github.com/home-assistant/core/pull/199226)
+(aioubus 0.5.0). Its coordinator lists the hostapd objects, asks each for
+its clients, keeps the authorized ones, and reads names from the dnsmasq or
+odhcpd leases chosen by the `dhcp_software` option. This document describes
+how to move it to `get_presence()` (aioubus ≥ 0.6.0) in two steps:
 
-Everything becomes `async`, so the `hass.async_add_executor_job` calls go
-away and the coordinator's `_update` becomes `_async_update_data` itself.
+1. **Wi-Fi through `get_presence()`.** Same behaviour, less code, names
+   without the `dhcp_software` option, and no re-logins with older ACLs.
+2. **A `scope` option.** An entry on the main router can track every client
+   on the network, including wired ones and those on bridged access points,
+   with a capability check in the config flow.
 
-## Summary
+Nothing in either step keeps presence state. The integration still reports
+what the router sees during each poll: no `consider_home`, no grace period,
+no last-seen tracking. The router does the debouncing (hostapd's
+`max_inactivity`, the kernel's neighbour table); see the README, *Presence
+and grace periods*.
 
-| `openwrt-ubus-rpc` (sync) | `aioubus` (async) | Returns |
-|---|---|---|
-| `Ubus(f"http://{host}/ubus", user, pw)` | `UbusClient(host, user, pw, session=async_get_clientsession(hass))` | — |
-| `ubus.connect()` | `await client.login()` | `SessionInfo`; raises instead of returning `None` |
-| `ubus.session_id is None` check, `PermissionError` retry in `_update` | delete it | handled by the library |
-| `ubus.get_hostapd()` | `await client.list_hostapd_interfaces()` | `tuple[str, ...]` of interface names |
-| `ubus.get_hostapd_clients(name)` | `await client.get_hostapd_clients(name)` | `HostapdClients` |
-| `ubus.get_uci_config("dhcp", "dnsmasq")` + `ubus.file_read(path)` + parsing | `await client.get_dnsmasq_leases()` | `tuple[DnsmasqLease, ...]` |
-| `ubus.get_dhcp_method("ipv4leases")` + MAC reformatting | `await client.get_odhcpd_ipv4_leases()` | `tuple[OdhcpdLease, ...]` |
-| *(new, optional)* | `await client.get_host_hints()` | `dict[str, HostHint]`: names and IPs of all known hosts; **not** presence |
-| *(new, ≥ 0.5.0)* | `await client.get_presence()` | `Presence`: wired and Wi-Fi clients present during this call |
-
-## Behaviour changes
-
-- **Errors are raised, not returned as `None`.** `openwrt-ubus-rpc` returns
-  `None`, raises `PermissionError`/`ConnectionError`, or raises `TypeError`
-  when the HTTP request fails. `aioubus` raises a subclass of `UbusError`
-  instead. The `TypeError` workarounds go away. Map the errors like this:
-
-  | `aioubus` exception | `config_flow.py` | `coordinator.py` |
-  |---|---|---|
-  | `UbusAuthenticationError` (wrong credentials) | `invalid_auth` | `UpdateFailed` for now; `ConfigEntryAuthFailed` once the reauth flow exists (PR 4) |
-  | `UbusConnectionError` (unreachable, timeout, TLS, HTTP error) | `cannot_connect` | `UpdateFailed` |
-  | any other `UbusError` | `cannot_connect` | `UpdateFailed` |
-
-  Don't raise `ConfigEntryAuthFailed` before the integration has
-  `async_step_reauth`. Home Assistant starts a reauth flow when it sees that
-  exception, and the flow fails without that step.
-- **Session expiry is handled inside the library.** On an expired or
-  reboot-invalidated session the client logs in once and retries once. The
-  `session_id is None` check, `_login()` and the double `_read_clients()`
-  attempt in `_update` go away. A `UbusPermissionError` that does reach the
-  integration is a real ACL problem.
-- **MAC addresses are lowercase with colons** (`aa:bb:cc:dd:ee:ff`)
-  everywhere, including odhcpd's unseparated form. hostapd keys were
-  already lowercase, so the MACs in `coordinator.data`, and with them the
-  entity unique IDs, do not change. The `.upper()` calls in `_name_for`,
-  `_dnsmasq_mac2name` and `_odhcpd_mac2name` and the colon insertion go
-  away. Use `.lower()` (or `homeassistant.helpers.device_registry.format_mac`)
-  on any MAC that does not come from `aioubus` before looking it up.
-- **The URL is built from parts.** `http://{host}/ubus` becomes
-  `UbusClient(host, ...)`. HTTPS, which the integration does not offer yet,
-  is `scheme="https"` plus `verify_ssl` or `ssl_context`.
-- **Return values are typed models**, not raw dicts. Field names are shown
-  below.
-
-## `config_flow.py`
-
-`validate_connection` becomes a coroutine and no longer runs in an
-executor:
+## What `get_presence()` returns
 
 ```python
-# before
-def validate_connection(data: dict[str, Any]) -> None:
-    ubus = Ubus(f"http://{data[CONF_HOST]}/ubus", data[CONF_USERNAME], data[CONF_PASSWORD])
-    try:
-        session_id = ubus.connect()
-    except PermissionError as err:
-        raise InvalidAuth from err
-    except (ConnectionError, TypeError) as err:
-        raise CannotConnect from err
-    if session_id is None:
-        raise InvalidAuth
+from aioubus import PresenceSource
 
-
-# after
-from aioubus import UbusAuthenticationError, UbusClient, UbusError
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
-
-
-async def validate_connection(hass: HomeAssistant, data: dict[str, Any]) -> None:
-    client = UbusClient(
-        data[CONF_HOST],
-        data[CONF_USERNAME],
-        data[CONF_PASSWORD],
-        session=async_get_clientsession(hass),
-    )
-    try:
-        await client.login()
-    except UbusAuthenticationError as err:
-        raise InvalidAuth from err
-    except UbusError as err:
-        raise CannotConnect from err
+presence = await client.get_presence(sources={PresenceSource.WIFI})
+presence.clients  # dict[str, PresentClient], keyed by lowercase MAC
+presence.status  # Capabilities: why each source did or didn't contribute
 ```
 
-In `async_step_user` and `async_step_import`, replace
-`await self.hass.async_add_executor_job(validate_connection, data)` with
-`await validate_connection(self.hass, data)`.
+`PresentClient` has `mac`, `ip_address`, `sources` (a subset of `wifi`,
+`arp`, `neighbor`), `interface` and `hostname`. The hostname comes from the
+DHCP lease, else from the router's host hints (static leases, `/etc/hosts`,
+reverse DNS). Without `luci-rpc` in the ACL it comes from the dnsmasq lease
+file, else from odhcpd.
 
-The client uses Home Assistant's shared `aiohttp` session, so it needs no
-`close()`.
+`sources` limits the work: with only `wifi`, no LAN devices, neighbour
+table or ARP scan are read.
 
-## `coordinator.py`
+Errors: `get_presence()` raises `UbusAuthenticationError` and
+`UbusConnectionError`. Everything else (a missing package, a denied call, a
+malformed answer) shows up in `presence.status` instead of an exception.
+Calls the account's ACL does not grant are skipped, not sent, so an account
+set up with the ACL from the old Home Assistant docs costs no re-logins.
 
-### `__init__`
+## Step 1: Wi-Fi through `get_presence()`
+
+### Coordinator
 
 ```python
-# before
-self.ubus = Ubus(
-    f"http://{self.host}/ubus",
-    config_entry.data[CONF_USERNAME],
-    config_entry.data[CONF_PASSWORD],
+# before: list hostapd objects, ask each, merge authorized stations,
+# then read leases for names depending on CONF_DHCP_SOFTWARE.
+
+# after
+from aioubus import (
+    CapabilityReason,
+    PresenceSource,
+    UbusAuthenticationError,
+    UbusError,
 )
-self._hostapd: list[str] = []
-self._leasefile: str | None = None
-
-# after
-self.client = UbusClient(
-    self.host,
-    config_entry.data[CONF_USERNAME],
-    config_entry.data[CONF_PASSWORD],
-    session=async_get_clientsession(hass),
-)
-self._hostapd: tuple[str, ...] = ()
-```
-
-`_leasefile` goes away: `get_dnsmasq_leases()` resolves the lease file from
-UCI itself.
-
-### `_async_update_data`, `_update`, `_login`
-
-All three collapse into one method. Login and the retry after a rejected
-session happen inside the client:
-
-```python
-from aioubus import UbusAuthenticationError, UbusError
 
 
-async def _async_update_data(self) -> dict[str, str | None]:
-    try:
-        return await self._read_clients()
-    except UbusAuthenticationError as err:
-        # Becomes ConfigEntryAuthFailed once the reauth flow exists (PR 4).
-        raise UpdateFailed(f"Invalid credentials for ubus at {self.host}") from err
-    except UbusError as err:
-        raise UpdateFailed(f"Error querying ubus at {self.host}") from err
-```
-
-### `_read_clients`, `_fetch_hostapd_clients`, `_name_for`
-
-```python
-# before
-for interface in self._hostapd:
-    if result := self.ubus.get_hostapd_clients(interface):
-        clients.update(result["clients"])
-...
-return {mac: self._name_for(mac) for mac, client in clients.items() if client["authorized"]}
-
-# after
-from aioubus import HostapdClient, UbusObjectNotFoundError
-
-
-async def _read_clients(self) -> dict[str, str | None]:
-    clients = await self._fetch_hostapd_clients()
-    if self._mac2name is None:
-        self._mac2name = await self._generate_mac2name()
-    names = self._mac2name or {}
-    return {mac: names.get(mac) for mac, station in clients.items() if station.authorized}
-
-
-async def _fetch_hostapd_clients(self) -> dict[str, HostapdClient]:
-    if not self._hostapd:
-        if not (interfaces := await self.client.list_hostapd_interfaces()):
-            raise UpdateFailed(f"No hostapd data from ubus at {self.host}")
-        self._hostapd = interfaces
-    clients: dict[str, HostapdClient] = {}
-    for interface in self._hostapd:
+class UbusDataUpdateCoordinator(DataUpdateCoordinator[dict[str, str | None]]):
+    async def _async_update_data(self) -> dict[str, str | None]:
         try:
-            result = await self.client.get_hostapd_clients(interface)
-        except UbusObjectNotFoundError:
-            # The interface went away (radio restart); rediscover next time.
-            self._hostapd = ()
-            continue
-        clients.update(result.clients)
-    return clients
+            presence = await self.client.get_presence(sources={PresenceSource.WIFI})
+        except UbusAuthenticationError as err:
+            raise ConfigEntryAuthFailed from err  # once the reauth flow exists
+        except UbusError as err:
+            raise UpdateFailed(f"Error querying ubus at {self.host}: {err}") from err
+        wifi = presence.status.sources[PresenceSource.WIFI]
+        if wifi.reason is CapabilityReason.NOT_APPLICABLE:
+            raise UpdateFailed(translation_domain=DOMAIN, translation_key="no_access_point")
+        return {mac: client.hostname for mac, client in presence.clients.items()}
 ```
 
-`_name_for` is no longer needed: keys are already lowercase, so
-`names.get(mac)` works directly. The old code skipped an interface whose
-`get_hostapd_clients` returned `None`. `aioubus` raises
-`UbusObjectNotFoundError` instead, so catch it and drop the cached
-interface list.
+- Until the integration has `async_step_reauth`, keep raising
+  `UpdateFailed` for `UbusAuthenticationError`: Home Assistant starts a
+  reauth flow on `ConfigEntryAuthFailed`, and the flow fails without that
+  step.
+- `_hostapd`, `_mac2name`, `_unnamed`, `_last_lease_read` and the lease
+  helpers go away. Keep the device-registry rule that an empty name doesn't
+  overwrite a known name (#190037): `hostname` is `None` when the router
+  knows no name.
+- Roaming between bands is already covered: a station counts if it is
+  authorized on any AP interface of the device.
+- `wifi` other than `ok` and `not_applicable` (`acl_denied`,
+  `not_installed`, `error`) still returns the clients that could be read,
+  which is none. Log it at debug level; step 2 turns it into a repair issue.
 
-`HostapdClient` also has `associated`, `signal` (dBm), byte, packet and rate
-counters, and the untouched entry in `raw`. Filtering on `authorized` stays
-in the integration.
+### Remove the `dhcp_software` option
 
-### `_generate_mac2name`, `_dnsmasq_mac2name`, `_odhcpd_mac2name`
+Names no longer depend on it.
 
-The lease-file lookup, the line parsing and the odhcpd MAC reformatting
-move into the library. The "return `None` to retry on the next update"
-behaviour maps to `UbusNotFoundError`, which covers a missing lease file and
-a missing `dhcp` object (no full `odhcpd`). A missing `dnsmasq` UCI section
-is not an error; the default lease file is used instead:
+- Set `MINOR_VERSION = 2` and drop the key in `async_migrate_entry`:
+
+  ```python
+  async def async_migrate_entry(hass: HomeAssistant, entry: UbusConfigEntry) -> bool:
+      if entry.version == 1 and entry.minor_version < 2:
+          data = {k: v for k, v in entry.data.items() if k != CONF_DHCP_SOFTWARE}
+          hass.config_entries.async_update_entry(entry, data=data, minor_version=2)
+      return True
+  ```
+
+- Remove it from the config flow schema, `strings.json` and the selector.
+- The YAML import schema keeps accepting the key and ignores it, until
+  YAML import is removed.
+
+Existing entries behave as before, old ACLs included, so no repair issue is
+needed for this step.
+
+## Step 2: the `scope` option
+
+| `scope` | Polls | For |
+|---|---|---|
+| `wifi` | `get_presence(sources={WIFI})` | each OpenWrt access point tracking its own Wi-Fi clients (the behaviour before this step) |
+| `lan` | `get_presence()` (all sources) | the main router: every client on its LAN, whichever access point it is on |
+
+- Migration: existing entries get `scope: wifi` (`MINOR_VERSION = 3`), so
+  nothing changes for them.
+- New entries: the config flow logs in, calls `check_capabilities()` and
+  suggests `lan` when `arp` is usable, or when the device has no radio.
+- The coordinator passes the scope's sources to `get_presence()` and
+  returns `presence.clients` as in step 1.
+
+### Config flow
 
 ```python
-from aioubus import UbusNotFoundError
+from aioubus import CapabilityReason, PresenceSource, UbusAuthenticationError, UbusError
 
-
-async def _generate_mac2name(self) -> dict[str, str] | None:
-    """Build the MAC-to-hostname map. Returns None to retry if unavailable."""
-    try:
-        if self.dhcp_software == "dnsmasq":
-            leases = await self.client.get_dnsmasq_leases()
-        elif self.dhcp_software == "odhcpd":
-            leases = await self.client.get_odhcpd_ipv4_leases()
-        else:
-            return {}
-    except UbusNotFoundError:
-        return None
-    return {lease.mac: lease.hostname for lease in leases if lease.mac and lease.hostname}
+try:
+    caps = await client.check_capabilities()
+except UbusAuthenticationError:
+    errors["base"] = "invalid_auth"
+except UbusError:
+    errors["base"] = "cannot_connect"
+else:
+    needed = PresenceSource.ARP if scope == "lan" else PresenceSource.WIFI
+    status = caps.sources[needed]
+    if not status.usable:
+        errors["base"] = f"{needed}_{status.reason}"  # e.g. "arp_not_installed"
 ```
 
-Other errors (connection, permission) propagate to `_async_update_data` and
-become `UpdateFailed`, as `ConnectionError` did before.
+`check_capabilities()` logs in again, so it sees the router's current ACL,
+runs `arp-scan --version` instead of a scan, and uses `list` to tell a
+missing package (`not_installed`, with `status.package`) from a missing ACL
+entry (`acl_denied`).
 
-- `get_dnsmasq_leases()` reads the `leasefile` option of the first `dnsmasq`
-  section in `/etc/config/dhcp`, falling back to `/tmp/dhcp.leases`. Pass
-  `path=` to skip the UCI lookup. dnsmasq's `*` (no hostname) becomes
-  `None`, so a host without a name no longer maps to the string `"*"`.
-- `OdhcpdLease` also has `interface`, `ip_address`, `valid` and `flags`. An
-  empty hostname from odhcpd becomes `None`.
-- `uci_get_config()`, `uci_get_section()`, `uci_get_option()` and
-  `file_read()` remain available if the integration needs the raw values.
+When `scope` is `lan` and the device also has radios, say in the flow that
+Wi-Fi clients are included; when `arp` is not usable but `wifi` is, offer
+`wifi` instead.
 
-## Optional: `get_host_hints` as a name source
+### Reason codes
 
-On devices with LuCI, `get_host_hints()` returns a name and IP addresses for
-every host the router knows about, including wired ones:
+What each `CapabilityReason` means for the user. The fix is the same for
+`arp` and `neighbor`.
 
-```python
-hints = await self.client.get_host_hints()
-names = {mac: hint.name for mac, hint in hints.items() if hint.name}
-```
+| Reason | Meaning | What the user does |
+|---|---|---|
+| `ok` | Works | — |
+| `not_applicable` | Nothing to read: `wifi` on a device without an enabled AP | Use `scope: lan`, or add the entry on the access point |
+| `acl_denied` | The account's ACL lacks a call | Paste the setup block from the README again (or install `rpcd-acl-aioubus`); it extends the existing `hass` login |
+| `not_installed` | A package is missing; `status.package` names it (`arp-scan`, `rpcd-mod-luci`, `rpcd-mod-iwinfo`, `rpcd-mod-file`) | `apk add <package>`. A plain sysupgrade drops packages, so this can appear after a firmware upgrade |
+| `missing_dependency` | The source works, but an input it needs doesn't; `status.missing` lists the inputs | Usually `network_devices`: install `rpcd-mod-luci` |
+| `no_targets` | `arp` works, but there was no address to scan | Nothing; it counts as usable |
+| `error` | The router answered with an error or a malformed payload | Check the router's logs; report it if it persists |
 
-It can replace or supplement the DHCP lease lookup in `_generate_mac2name`,
-but it does not replace the hostapd scan. Host hints merge the neighbour
-table, DHCP leases, `/etc/ethers`, static leases and the router's own
-interfaces, so they include stale entries and never say whether a host is
-online. Keep using `get_hostapd_clients()` to decide `is_connected`.
+### Repair issue
 
-## Later: `get_presence()` for wired and Wi-Fi clients (aioubus ≥ 0.5.0)
+When `presence.status` reports a source of the entry's scope as
+`acl_denied` or `not_installed`, create a repair issue that links to the
+docs and names the package; delete it as soon as a poll reports the source
+usable again. Examples: an entry with `scope: lan` and an old ACL, or
+`arp-scan` gone after a plain sysupgrade. Users fix it on the router, so the
+issue is not fixable in the UI.
 
-`get_presence()` replaces the hostapd scan and works on routers without
-radios. It combines, per call, `iwinfo assoclist` (with `hostapd get_clients`
-as fallback), an `arp-scan` of the known LAN addresses and the kernel's
-`REACHABLE` neighbours. The library keeps no state between calls, so the
-integration needs none either: no `consider_home`, no last-seen tracking.
+## One entity per client across entries
 
-```python
-async def _read_clients(self) -> dict[str, str | None]:
-    presence = await self.client.get_presence()
-    if not presence.arp_scan_available:
-        ...  # e.g. a repair issue: "apk add arp-scan" (Wi-Fi + neighbours still work)
-    names = self._mac2name or {}
-    return {mac: names.get(mac) for mac in presence.clients}
-```
+With several entries (one per access point, or a `lan` entry and `wifi`
+entries), a client must not end up with one entity per entry, and roaming
+must not leave a stale `not_home` behind (#190563). The rule: a client is
+connected if any loaded entry of the integration has its MAC in its current
+coordinator data. This combines what the entries see right now; it keeps no
+history and needs no timers. The entity's unique ID stays the MAC, so entity
+IDs don't change.
 
-- `get_presence()` raises only `UbusAuthenticationError` and
-  `UbusConnectionError`; map them as above. A router without radios is not
-  an error (`wifi_available` is `False`), so the `UpdateFailed` for "no
-  hostapd data" goes away.
-- Each `PresentClient` has `ip_address`, `sources` (`wifi`, `arp`,
-  `neighbor`) and `interface`, if the entity should expose them.
-- As root, `get_presence()` needs only `apk add arp-scan`. A dedicated
-  account needs the `iwinfo` and `file exec` entries of the README's ACL.
+## Router setup
 
-## Requirements and ACL
+Both are described in [`openwrt/README.md`](openwrt/README.md):
 
-`get_host_hints()` and the other `luci-rpc` calls need `rpcd-mod-luci`, and
-`get_dnsmasq_leases()` needs `rpcd-mod-file`; both are installed with LuCI.
-`get_odhcpd_ipv4_leases()` needs the full `odhcpd` package. To run the
-integration without root, see the README section *Minimal ACL for a
-non-root account*. Root's default ACL on OpenWrt 25.12 does **not** allow
-`hostapd.* get_clients` or reading `/tmp/dhcp.leases`; see the README section
-*ACLs: root and a non-root account*.
+- the copy-paste block (`openwrt/setup.sh`, quoted in the README): installs
+  `rpcd-mod-file`, `rpcd-mod-iwinfo`, `rpcd-mod-luci`, `uhttpd-mod-ubus` and
+  `arp-scan`, creates the `hass` user and login, installs the `aioubus` ACL
+  group, and extends a login made with the old Home Assistant docs;
+- the `rpcd-acl-aioubus` package, which does the same.
+
+An account from the old docs keeps working in step 1 (Wi-Fi through
+hostapd, names from the lease file). `scope: lan` needs the new ACL.
+
+The previous version of this document, which mapped `openwrt-ubus-rpc`
+calls to aioubus, is in the git history.

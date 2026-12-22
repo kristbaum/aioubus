@@ -32,7 +32,18 @@ This project follows [Semantic Versioning](https://semver.org/).
   `Capabilities`, `CapabilityReason`, `PresenceInput`, `PresenceSource`,
   `SourceStatus`.
 - New: `openwrt/rpcd-acl-aioubus`, an OpenWrt package with the same ACL,
-  user and login (not in an OpenWrt feed yet), with build and test notes.
+  user and login, intended for the LuCI feed (it depends on
+  `rpcd-mod-luci`). `openwrt/build.sh` builds and checks it in the OpenWrt
+  SDK; CI runs it. `openwrt/README.md` covers setup, build and removal.
+- `MIGRATION.md` now describes moving Home Assistant's integration to
+  `get_presence()`: Wi-Fi first, then a `scope` option with a capability
+  check, the reason codes, and repair issues.
+- `aioubus.models` is a package with one module per topic. Every name is
+  still importable from `aioubus.models` and `aioubus`.
+- Tests: the live checks run against recordings from the QEMU lab
+  (`tests/test_lab_replay.py`), so CI covers them without a router;
+  `real_test/lab.sh record` renews the recordings. Fixtures re-captured
+  from OpenWrt 25.12.7 over uhttpd and nginx.
 
 ## 0.5.1 — 2026-12-22
 

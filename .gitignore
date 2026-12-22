@@ -12,3 +12,8 @@ htmlcov/
 
 # QEMU test lab working files (image, disk, keys, captures)
 real_test/.lab/
+
+# OpenWrt package build output (openwrt/build.sh)
+openwrt/dist/
+# Local notes, not published
+*.local.md

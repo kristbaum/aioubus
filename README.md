@@ -259,9 +259,9 @@ that are up, have an IPv4 subnet and are not WAN (`list_lan_interfaces()`).
   IPv4 subnet, not WAN.
 - Phones in power save answer ARP late or not at all. In the field test
   under *Presence and grace periods*, ARP alone missed 3 of 33 polls while
-  the phone was home; ARP **or** `REACHABLE` missed none. A longer test
-  with idle iOS and Android phones behind a bridged AP, with and without
-  `proxy_arp` on the AP, is still to be done.
+  the phone was home; ARP **or** `REACHABLE` missed none. Idle iOS and
+  Android phones behind a bridged AP, with and without `proxy_arp` on the
+  AP, have not been measured over longer periods.
 
 Nothing is remembered between calls; see *Presence and grace periods*
 below. Missing optional sources are not errors: without radios
@@ -834,10 +834,16 @@ uv run ty check               # type check (src, tests, scripts)
 AIOUBUS_LIVE_URL=http://192.168.1.1/ubus AIOUBUS_LIVE_PASSWORD=... uv run pytest -m live
 ```
 
-For live tests without a spare router, `real_test/lab.sh up && real_test/lab.sh test`
-boots an OpenWrt VM with fake LAN and Wi-Fi clients (virtual radios) and
-runs the live suite against it; see
+The live checks are in `tests/lab_scenarios.py`. `tests/test_lab_replay.py`
+replays recordings of them from an OpenWrt VM (`tests/fixtures/openwrt-*-lab/`),
+so they run in every `pytest` without a router. To run them live without a
+spare router, `real_test/lab.sh up && real_test/lab.sh test` boots that VM
+with fake LAN and Wi-Fi clients (virtual radios); `real_test/lab.sh record`
+renews the recordings. See
 [real_test/openwrt-presence-testlab.md](real_test/openwrt-presence-testlab.md).
+
+`openwrt/build.sh` builds the `rpcd-acl-aioubus` package in the OpenWrt SDK
+(Docker) and checks it; CI runs it.
 
 Releases follow semantic versioning and are published to PyPI from GitHub
 releases with trusted publishing (`.github/workflows/release.yml`); no API

@@ -14,7 +14,7 @@ define Package/rpcd-acl-aioubus
   CATEGORY:=Utilities
   TITLE:=Read-only rpcd ACL and login for aioubus (Home Assistant)
   URL:=https://github.com/kristbaum/aioubus
-  DEPENDS:=+rpcd +rpcd-mod-file +rpcd-mod-iwinfo +arp-scan
+  DEPENDS:=+rpcd +rpcd-mod-file +rpcd-mod-iwinfo +rpcd-mod-luci +arp-scan
   USERID:=hass=10001:hass=10001
   PKGARCH:=all
 endef
@@ -25,10 +25,10 @@ define Package/rpcd-acl-aioubus/description
   presence detection, and nothing else. Creates the system user "hass"
   (no shell, no password) and an rpcd login for it that checks the
   password in /etc/shadow. Set the password with "passwd hass".
-  Pulls in arp-scan, so that every client on the LAN is detected, wired
-  ones and those on bridged access points included, not only this
-  device's own Wi-Fi clients. rpcd-mod-luci (LuCI feed, part of every
-  image with LuCI) provides host hints and the LAN devices.
+  Pulls in rpcd-mod-luci (host hints, DHCP leases, LAN devices) and
+  arp-scan, so that every client on the LAN is detected, wired ones and
+  those on bridged access points included, not only this device's own
+  Wi-Fi clients.
 endef
 
 define Build/Compile
