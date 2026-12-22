@@ -21,8 +21,9 @@ and `yarl`.
   only, so anything built on it (e.g. `openwrt-luci-rpc`) has about one
   release left.
 - **The existing ubus library is synchronous.**
-- **What this adds:** presence detection for wired and Wi-Fi clients from
-  fresh router observations (`get_presence()`), `luci-rpc getHostHints`
+- **What this adds:** presence detection for every client on the LAN
+  (wired, Wi-Fi on the router, Wi-Fi on bridged access points) from fresh
+  router observations (`get_presence()`), `luci-rpc getHostHints`
   for names, HTTPS with certificate verification, native async, and
   automatic recovery from expired sessions.
 
@@ -81,7 +82,7 @@ any more.
 | `get_iwinfo_assoclist` | `iwinfo` | `rpcd-mod-iwinfo` | yes (dependency of `luci-base`) |
 | `file_exec`, `get_ipv4_neighbors` | `file` | `rpcd-mod-file` (`/sbin/ip` is busybox) | yes |
 | `arp_scan` | `file` | `rpcd-mod-file` + **`arp-scan`** (`apk add arp-scan`, official feed, about 216 KiB with `libpcap1`) | no |
-| `get_presence` | all of the above | LuCI plus `arp-scan` for wired clients | `arp-scan` no |
+| `get_presence` | all of the above | LuCI plus `arp-scan` for clients that are not on the router's own Wi-Fi | `arp-scan` no |
 | `get_odhcpd_ipv4_leases` | `dhcp` | full `odhcpd` (**not** `odhcpd-ipv6only`, the default on 25.12) serving DHCPv4 | no |
 
 Note that the procedures from `rpcd-mod-luci` live on the **`luci-rpc`**
@@ -239,6 +240,28 @@ the neighbour table associate with a MAC, grouped by the LAN subnet that
 contains them. The router's own addresses and clients already seen on Wi-Fi
 are left out, and whole subnets are never scanned. LAN devices are those
 that are up, have an IPv4 subnet and are not WAN (`list_lan_interfaces()`).
+
+#### Which clients are seen, and limitations
+
+| Setup | What `get_presence()` on the router reports |
+|---|---|
+| One OpenWrt router with Wi-Fi | Its Wi-Fi clients (`wifi`) and every other LAN client (`arp`, `neighbor`) |
+| One OpenWrt router, wired clients only (Wi-Fi off or absent) | Every LAN client (`arp`, `neighbor`); `wifi_available` is `False`, which is not an error |
+| OpenWrt router plus access points bridged into its LAN (dumb APs, any brand) | Every client, whichever AP it is on, as `arp`/`neighbor`. Roaming between APs changes nothing |
+| Several routers, each with its own subnet and NAT | Only the clients on this router's own LAN. Clients behind another router are invisible: their MACs never reach this LAN. Not supported |
+
+- Only addresses that host hints, DHCPv4 leases or the neighbour table know
+  are scanned. A device with a static IP that the router has never seen
+  stays invisible until it sends traffic to or through the router.
+- IPv4 only. A client without an IPv4 address is found only on the router's
+  own Wi-Fi.
+- Guest networks and VLANs count when they are on the LAN side: up, with an
+  IPv4 subnet, not WAN.
+- Phones in power save answer ARP late or not at all. In the field test
+  under *Presence and grace periods*, ARP alone missed 3 of 33 polls while
+  the phone was home; ARP **or** `REACHABLE` missed none. A longer test
+  with idle iOS and Android phones behind a bridged AP, with and without
+  `proxy_arp` on the AP, is still to be done.
 
 Nothing is remembered between calls; see *Presence and grace periods*
 below. Missing optional sources are not errors: without radios
@@ -681,7 +704,8 @@ grace period and no `consider_home` equivalent. This is deliberate.
   acknowledging frames. Turning it off (`option disassoc_low_ack '0'`) can
   reduce flapping for phones in power-save mode. Neither option helps when a
   device turns off its Wi-Fi itself.
-- **For wired clients, the kernel is the debounce.** A client that misses
+- **For clients found by ARP, the kernel is the debounce.** That covers wired
+  clients and Wi-Fi clients of bridged access points. A client that misses
   one ARP scan usually stays `REACHABLE` in the router's neighbour table for
   a while, so "ARP reply **or** `REACHABLE`" rides over single lost replies.
   In a field test (sleeping phone behind another AP, 50 polls 30 s apart)
@@ -746,7 +770,7 @@ AIOUBUS_LIVE_URL=http://192.168.1.1/ubus AIOUBUS_LIVE_PASSWORD=... uv run pytest
 ```
 
 For live tests without a spare router, `real_test/lab.sh up && real_test/lab.sh test`
-boots an OpenWrt VM with fake wired and Wi-Fi clients (virtual radios) and
+boots an OpenWrt VM with fake LAN and Wi-Fi clients (virtual radios) and
 runs the live suite against it; see
 [real_test/openwrt-presence-testlab.md](real_test/openwrt-presence-testlab.md).
 
