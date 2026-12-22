@@ -77,7 +77,8 @@ jobs:
           sc() { docker run --rm -v "$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:v0.12.0 -S warning "$@"; }
           sc openwrt/build.sh openwrt/rpcd-acl-aioubus/files/rpcd-acl-aioubus.defaults \
             real_test/lab.sh real_test/fakedevs.sh
-          sc --shell=sh openwrt/setup.sh openwrt/rpcd-acl-aioubus/files/aioubus-arp-scan
+          sc --shell=sh openwrt/setup.sh openwrt/rpcd-acl-aioubus/files/aioubus-arp-scan \
+            openwrt/rpcd-acl-aioubus/test-version.sh
       - name: Build and check the package (OpenWrt SDK)
         run: openwrt/build.sh dist
       - uses: actions/upload-artifact@v7

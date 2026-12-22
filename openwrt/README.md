@@ -108,6 +108,7 @@ openwrt/
 ├── build.sh                           builds and checks the package (CI runs it)
 └── rpcd-acl-aioubus/
     ├── Makefile                       package recipe
+    ├── test-version.sh                OpenWrt CI: checks the wrapper instead of a version
     └── files/
         ├── aioubus.json               the ACL
         ├── aioubus-arp-scan           arp-scan wrapper that checks its arguments
