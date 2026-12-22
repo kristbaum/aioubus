@@ -215,7 +215,7 @@ never notice them.
 
 `lab.sh up` runs these steps, each skipped if already done:
 
-1. **image:** downloads `openwrt-25.12.5-x86-64-generic-ext4-combined.img.gz`,
+1. **image:** downloads `openwrt-$OPENWRT_VERSION-x86-64-generic-ext4-combined.img.gz`,
    checks its sha256, and copies it to `.lab/disk.img`. It then writes
    `/etc/uci-defaults/99-testlab` into the rootfs partition with `debugfs`
    (no root and no loop mount needed). On first boot that script sets the

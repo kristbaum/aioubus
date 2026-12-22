@@ -68,9 +68,18 @@ cmd_image() {
     gunzip -f "$PRISTINE.gz" || [[ -f "$PRISTINE" ]] # exit 2 = "trailing garbage ignored"
   fi
 
-  [[ -f "$DISK" ]] && { log "disk exists ($DISK), keeping it"; return; }
+  if [[ -f "$DISK" ]]; then
+    # Disks from before the version stamp count as 25.12.5, the old default.
+    local built
+    built="$(cat "$DISK.version" 2>/dev/null || echo 25.12.5)"
+    [[ "$built" == "$OPENWRT_VERSION" ]] \
+      || die "disk was built from OpenWrt $built, not $OPENWRT_VERSION: run '$0 reset' first"
+    log "disk exists ($DISK), keeping it"
+    return
+  fi
   log "preparing disk"
   cp "$PRISTINE" "$DISK"
+  echo "$OPENWRT_VERSION" > "$DISK.version"
 
   # Runs once on first boot, before the network comes up.
   local first_boot="$LAB_DIR/99-testlab"
@@ -307,7 +316,7 @@ cmd_status() {
 cmd_reset() {
   cmd_stop
   log "deleting VM disk"
-  rm -f "$DISK" "$SERIAL"
+  rm -f "$DISK" "$DISK.version" "$SERIAL"
 }
 
 cmd_destroy() {
