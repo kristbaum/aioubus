@@ -4,6 +4,10 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+- `PresentClient.hostname`: the DHCP lease hostname, else the host-hint
+  name, from the data `get_presence()` already fetches. Without `luci-rpc`
+  in the ACL, from the dnsmasq lease file or odhcpd. One call per poll now
+  gives presence and names.
 - Supported OpenWrt versions follow OpenWrt's new policy: the current
   stable series (25.12) and `main`. 24.10 is no longer supported; its
   captured bodies stay as parser regression tests.

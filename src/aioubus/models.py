@@ -854,6 +854,10 @@ class PresentClient:
     """Subset of ``{"wifi", "arp", "neighbor"}``."""
     interface: str | None
     """AP interface for Wi-Fi clients, LAN device otherwise."""
+    hostname: str | None = None
+    """Name from the DHCP lease (as the client sent it, e.g. ``nas``), else
+    from host hints (static leases, ``/etc/hosts``, reverse DNS, e.g.
+    ``homeserver.lan``); ``None`` if neither knows one."""
 
 
 @dataclass(frozen=True, slots=True)

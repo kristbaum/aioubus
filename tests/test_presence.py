@@ -70,7 +70,7 @@ class Router:
         elif obj == "iwinfo":
             key = (obj, proc, args["device"])
         elif obj == "file":
-            key = (obj, proc, args["command"])
+            key = (obj, proc, args.get("command") or args["path"])
         self.calls.append((key, args))
         return self.replies[key]
 
@@ -473,10 +473,21 @@ async def test_presence_all_sources(client: UbusClient, router: Router) -> None:
         # Wi-Fi, authorized; the second (unauthorized) station is not present.
         WIFI_MAC: PresentClient(WIFI_MAC, None, frozenset({"wifi"}), "phy0-ap0"),
         # Kernel neighbour REACHABLE, no ARP reply.
-        ANNA: PresentClient(ANNA, "192.168.77.132", frozenset({"neighbor"}), "br-lan"),
-        # ARP replies.
-        NOHOST: PresentClient(NOHOST, "192.168.77.133", frozenset({"arp"}), "br-lan"),
-        PI: PresentClient(PI, "192.168.77.240", frozenset({"arp"}), "br-lan"),
+        ANNA: PresentClient(
+            ANNA, "192.168.77.132", frozenset({"neighbor"}), "br-lan", hostname="laptop-anna"
+        ),
+        # ARP replies. The lease without a hostname falls back to the hint's
+        # reverse-DNS name; a lease hostname wins over the hint.
+        NOHOST: PresentClient(
+            NOHOST,
+            "192.168.77.133",
+            frozenset({"arp"}),
+            "br-lan",
+            hostname="aioubus-cli-nohost.aioubus-lan",
+        ),
+        PI: PresentClient(
+            PI, "192.168.77.240", frozenset({"arp"}), "br-lan", hostname="raspberrypi"
+        ),
     }
     # STALE (3a:2f:…), FAILED and the REACHABLE gateway on WAN eth1 are not present.
 
@@ -593,14 +604,47 @@ async def test_presence_neighbor_only(client: UbusClient, router: Router) -> Non
     router.replies["file", "exec", "/usr/bin/arp-scan"] = derived("file_exec_not_installed")
     router.replies["luci-rpc", "getHostHints"] = result(4)
     router.replies["luci-rpc", "getDHCPLeases"] = result(0, {"dhcp_leases": [{"bogus": 1}]})
+    # Neither hints nor leases: names come from the dnsmasq lease file.
+    router.replies["uci", "get", "dhcp"] = result(6)
+    router.replies["file", "read", "/tmp/dhcp.leases"] = body("file_read_leases")
 
     result_ = await client.get_presence()
 
     assert not result_.wifi_available
     assert not result_.arp_scan_available
     assert dict(result_.clients) == {
-        ANNA: PresentClient(ANNA, "192.168.77.132", frozenset({"neighbor"}), "br-lan")
+        ANNA: PresentClient(
+            ANNA, "192.168.77.132", frozenset({"neighbor"}), "br-lan", hostname="laptop-anna"
+        )
     }
+
+
+async def test_presence_names_from_odhcpd(client: UbusClient, router: Router) -> None:
+    router.replies["luci-rpc", "getHostHints"] = result(6)
+    router.replies["luci-rpc", "getDHCPLeases"] = result(6)
+    router.replies["uci", "get", "dhcp"] = result(6)
+    router.replies["file", "read", "/tmp/dhcp.leases"] = result(4)  # no dnsmasq
+    router.replies["dhcp", "ipv4leases"] = body("dhcp_ipv4leases", "openwrt-25.12.5-odhcpd")
+
+    clients = (await client.get_presence()).clients
+
+    assert clients[ANNA].hostname == "laptop-anna"
+    assert clients[PI].hostname == "raspberrypi"
+    assert clients[NOHOST].hostname is None  # empty hostname in odhcpd
+    assert clients[WIFI_MAC].hostname is None
+
+
+async def test_presence_without_any_name_source(client: UbusClient, router: Router) -> None:
+    router.replies["luci-rpc", "getHostHints"] = result(6)
+    router.replies["luci-rpc", "getDHCPLeases"] = result(6)
+    router.replies["uci", "get", "dhcp"] = result(6)
+    router.replies["file", "read", "/tmp/dhcp.leases"] = result(6)
+    router.replies["dhcp", "ipv4leases"] = result(3)
+
+    clients = (await client.get_presence()).clients
+
+    assert clients
+    assert all(c.hostname is None for c in clients.values())
 
 
 async def test_presence_no_candidates_probes_arp_scan(client: UbusClient, router: Router) -> None:

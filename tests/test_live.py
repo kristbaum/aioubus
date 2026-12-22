@@ -315,6 +315,13 @@ async def test_live_restricted_acl_presence() -> None:
     if EXPECT_ARP_SCAN:
         for mac in EXPECT_WIRED.keys() | EXPECT_FIXED.keys():
             assert {"arp", "neighbor"} & presence.clients[mac].sources, mac
+        # DHCP clients carry the name they sent; fixed-IP hosts named on the
+        # router get the host hint's reverse-DNS name ("homeserver.lan").
+        for mac, name in EXPECT_WIRED.items():
+            assert presence.clients[mac].hostname == (name or None), presence.clients[mac]
+        for mac, name in EXPECT_FIXED.items():
+            hostname = presence.clients[mac].hostname
+            assert (hostname or "").partition(".")[0] == name, presence.clients[mac]
 
 
 @pytest.mark.skipif(not os.environ.get("AIOUBUS_LIVE_LEGACY_USER"), reason="no legacy user")

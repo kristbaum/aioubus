@@ -764,6 +764,19 @@ class UbusClient:
                 _LOGGER.debug("arp-scan on %s failed: %s", device, err)
         return replies
 
+    async def _lease_file_names(self) -> dict[str, str]:
+        """Names from the lease file or odhcpd, for ACLs without ``luci-rpc``."""
+        leases: list[DnsmasqLease | OdhcpdLease] = []
+        for what, fetch in (
+            ("dnsmasq leases", self.get_dnsmasq_leases),
+            ("odhcpd leases", self.get_odhcpd_ipv4_leases),
+        ):
+            result = await _optional(what, fetch())
+            if result:
+                leases.extend(result)
+                break
+        return _presence.hostnames({}, leases)
+
     async def get_presence(self) -> Presence:
         """Which clients the router sees as present right now.
 
@@ -778,6 +791,10 @@ class UbusClient:
         and the neighbour table know on a LAN subnet, minus the router's own
         addresses and clients already seen on Wi-Fi. Whole subnets are never
         scanned.
+
+        Names (:attr:`PresentClient.hostname`) come from the DHCP leases and
+        host hints fetched anyway; without ``luci-rpc`` (an ACL that does not
+        grant it), from the dnsmasq lease file or odhcpd instead.
 
         Missing optional sources (no radios, no ``arp-scan``, ACL denials)
         reduce what is reported, see :attr:`Presence.wifi_available` and
@@ -796,6 +813,10 @@ class UbusClient:
             raise group.exceptions[0] from None
 
         devices = devices_t.result() or {}
+        if hints_t.result() is None and leases_t.result() is None:
+            names = await self._lease_file_names()
+        else:
+            names = _presence.hostnames(hints_t.result() or {}, leases_t.result() or ())
         hints = hints_t.result() or {}
         leases = leases_t.result() or ()
         neighbors = neigh_t.result() or ()
@@ -837,6 +858,7 @@ class UbusClient:
                 lan_devices=frozenset(iface.device for iface in lan),
                 own_macs=own_macs,
                 ips=_presence.known_ips(hints, leases, neighbors),
+                names=names,
             ),
             wifi_available=wifi_available,
             arp_scan_available=arp_scan_available,

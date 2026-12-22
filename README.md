@@ -219,7 +219,7 @@ Asks the router, during this one call, which clients it can see. A client is
 ```python
 presence = await client.get_presence()
 for mac, present in presence.clients.items():
-    print(mac, present.ip_address, sorted(present.sources), present.interface)
+    print(mac, present.hostname, present.ip_address, sorted(present.sources), present.interface)
 print(presence.wifi_available, presence.arp_scan_available)
 ```
 
@@ -227,7 +227,12 @@ print(presence.wifi_available, presence.arp_scan_available)
 least one AP interface could be read) and `arp_scan_available` (`arp-scan`
 is installed and the ACL allows it). `PresentClient`: `mac`, `ip_address`
 (IPv4, if known), `sources` (a subset of `{"wifi", "arp", "neighbor"}`) and
-`interface` (the AP interface for Wi-Fi clients, the LAN device otherwise).
+`interface` (the AP interface for Wi-Fi clients, the LAN device otherwise)
+and `hostname`: the name from the DHCP lease (as the client sent it, `nas`),
+else from host hints (static leases, `/etc/hosts`, reverse DNS:
+`homeserver.lan`), else `None`. Both sources are fetched for the scan
+anyway, so names cost no extra request. Without `luci-rpc` (an ACL that does
+not grant it), names come from the dnsmasq lease file or odhcpd instead.
 
 The ARP targets are the IPv4 addresses that host hints, DHCPv4 leases and
 the neighbour table associate with a MAC, grouped by the LAN subnet that

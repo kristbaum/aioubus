@@ -12,10 +12,12 @@ from .models import (
     IPV4,
     BoardJson,
     DhcpLease,
+    DnsmasqLease,
     HostHint,
     LanInterface,
     Neighbor,
     NetworkDevice,
+    OdhcpdLease,
     PresentClient,
     UciSection,
     WirelessRadio,
@@ -203,6 +205,23 @@ def known_ips(
     return result
 
 
+def hostnames(
+    hints: Mapping[str, HostHint],
+    leases: Iterable[DhcpLease | DnsmasqLease | OdhcpdLease],
+) -> dict[str, str]:
+    """Name per MAC: the lease hostname, else the host-hint name.
+
+    Leases come first because they carry the name the client sent
+    (``nas``); host hints add reverse DNS with the local domain
+    (``nas.lan``) and names for hosts without a lease.
+    """
+    result = {hint.mac: hint.name for hint in hints.values() if hint.name}
+    for lease in leases:
+        if lease.mac is not None and lease.hostname:
+            result[lease.mac] = lease.hostname
+    return result
+
+
 def scan_targets(
     lan: Iterable[LanInterface],
     candidates: Mapping[ipaddress.IPv4Address, set[str]],
@@ -234,6 +253,7 @@ def combine(
     lan_devices: frozenset[str],
     own_macs: frozenset[str],
     ips: Mapping[str, str],
+    names: Mapping[str, str] | None = None,
 ) -> Mapping[str, PresentClient]:
     """Apply the presence rule to one call's observations.
 
@@ -274,6 +294,7 @@ def combine(
                 ip_address=address.get(mac) or ips.get(mac),
                 sources=frozenset(srcs),
                 interface=interface.get(mac),
+                hostname=(names or {}).get(mac),
             )
             for mac, srcs in sorted(sources.items())
         }
