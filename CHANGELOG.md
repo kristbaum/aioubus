@@ -2,6 +2,14 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## 0.5.1 — 2026-12-22
+
+- `get_dnsmasq_leases()` without a path falls back to `/tmp/dhcp.leases`
+  when the ACL denies `uci get dhcp` (status 6), instead of raising
+  `UbusPermissionError`. The ACL from Home Assistant's OpenWrt (ubus)
+  docs grants the lease file but not `uci dhcp`, so device names were
+  missing with it. Checked against OpenWrt 25.12.7 in the QEMU lab.
+
 ## 0.5.0 — 2026-12-20
 
 - `get_presence()`: wired and Wi-Fi clients the router sees during this
