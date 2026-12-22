@@ -6,6 +6,8 @@
 #   lab.sh accounts        (re)create the restricted accounts from openwrt/setup.sh
 #   lab.sh test [args]     bring all fake devices up, then run the live tests over HTTP and HTTPS
 #                          (extra args go to pytest, e.g. `lab.sh test -k wifi`)
+#   lab.sh package         build rpcd-acl-aioubus (openwrt/build.sh), install it on the router, check it
+#   lab.sh record          run the live tests over HTTP and record them for test_lab_replay.py
 #   lab.sh capture         capture raw fixtures from the lab into .lab/captures/
 #   lab.sh fakes <cmd...>  run fakedevs.sh (as root) with the lab settings
 #   lab.sh status          VM, network and router state
@@ -159,8 +161,7 @@ cmd_stop() {
   vm_running || return 0
   log "stopping VM"
   rssh poweroff 2>/dev/null || true
-  local i
-  for i in $(seq 30); do vm_running || break; sleep 1; done
+  for _ in $(seq 30); do vm_running || break; sleep 1; done
   vm_running && kill "$(cat "$PIDFILE")"
   rm -f "$PIDFILE"
 }
@@ -283,7 +284,7 @@ live_env() { # live_env <scheme>
   echo "AIOUBUS_LIVE_ACL_PASSWORD=$ACL_PASSWORD"
   echo "AIOUBUS_LIVE_LEGACY_USER=$LEGACY_USER"
   echo "AIOUBUS_LIVE_LEGACY_PASSWORD=$LEGACY_PASSWORD"
-  echo "AIOUBUS_LIVE_EXPECT_WIRED=$("$HERE/fakedevs.sh" expect wired)"
+  echo "AIOUBUS_LIVE_EXPECT_LAN=$("$HERE/fakedevs.sh" expect lan)"
   echo "AIOUBUS_LIVE_EXPECT_FIXED=$("$HERE/fakedevs.sh" expect fixed)"
   echo "AIOUBUS_LIVE_EXPECT_WIFI=$("$HERE/fakedevs.sh" expect wifi)"
   echo "AIOUBUS_LIVE_EXPECT_ARP_SCAN=1"
@@ -291,30 +292,114 @@ live_env() { # live_env <scheme>
 
 cmd_test() {
   vm_running || die "lab not running (lab.sh up)"
-  log "bringing fake devices up"
-  fakedevs up all
-  fakedevs wait 60
+  fakes_ready
 
-  local scheme rc=0
+  local scheme rc=0 vars
   for scheme in http https; do
     log "live tests over $scheme"
-    (cd "$REPO" && env $(live_env "$scheme") uv run python -m pytest -m live tests/test_live.py -v "$@") || rc=1
+    mapfile -t vars < <(live_env "$scheme")
+    (cd "$REPO" && env "${vars[@]}" uv run python -m pytest -m live tests/test_live.py -v "$@") || rc=1
   done
   (( rc == 0 )) && log "all live tests passed" || die "live tests failed"
 }
 
-cmd_capture() {
-  vm_running || die "lab not running (lab.sh up)"
+# Every fake up and associated. LAB_FAKES_UP=1 skips this (and its sudo)
+# when the fakes are known to be up already.
+fakes_ready() {
+  [[ -n "${LAB_FAKES_UP:-}" ]] && return
+  log "bringing fake devices up"
   fakedevs up all
   fakedevs wait 60
-  local out="$LAB_DIR/captures/openwrt-$OPENWRT_VERSION-hwsim"
+}
+
+cmd_package() {
+  vm_running || die "lab not running (lab.sh up)"
+  local out="$LAB_DIR/package" apk vars
+  mkdir -p "$out"
+  log "building rpcd-acl-aioubus with openwrt/build.sh (log: $out/build.log)"
+  "$REPO/openwrt/build.sh" "$out" >"$out/build.log" 2>&1 || { tail -n 40 "$out/build.log"; die "build failed"; }
+  apk="$(ls -t "$out"/rpcd-acl-aioubus-*.apk | head -n 1)"
+  log "installing $(basename "$apk")"
+  rssh 'cat > /tmp/rpcd-acl-aioubus.apk' < "$apk"
+  rssh sh -es <<'EOF'
+apk add --allow-untrusted /tmp/rpcd-acl-aioubus.apk >/dev/null
+rm -f /tmp/rpcd-acl-aioubus.apk
+apk info -e rpcd-acl-aioubus >/dev/null
+grep -q '^hass:x:10001:10001:' /etc/passwd || { echo "no user hass (10001)"; exit 1; }
+s="$(uci show rpcd | sed -n "s/^rpcd\.\([^.]*\)\.username='hass'$/\1/p")"
+[ "$(echo "$s" | wc -l)" = 1 ] || { echo "more than one hass login: $s"; exit 1; }
+case " $(uci get "rpcd.$s.read") " in
+  *" aioubus "*) ;;
+  *) echo "login $s lacks the aioubus group"; exit 1 ;;
+esac
+EOF
+  rssh cat /usr/share/rpcd/acl.d/aioubus.json | cmp - "$REPO/openwrt/rpcd-acl-aioubus/files/aioubus.json" \
+    || die "installed ACL differs from the package's"
+  log "installed and checked; live tests for $ACL_USER"
+  mapfile -t vars < <(live_env http)
+  (cd "$REPO" && env "${vars[@]}" uv run python -m pytest -m live tests/test_live.py -q --no-cov -k "acl-") \
+    || die "live tests failed"
+}
+
+cmd_record() {
+  vm_running || die "lab not running (lab.sh up)"
+  fakes_ready
+  local out="tests/fixtures/openwrt-$OPENWRT_VERSION-lab" vars
+  log "recording into $out"
+  mapfile -t vars < <(live_env http)
+  (cd "$REPO" && env "${vars[@]}" AIOUBUS_LIVE_RECORD="$out" \
+    AIOUBUS_LIVE_SOURCE="OpenWrt $OPENWRT_VERSION (real_test/ QEMU lab, HTTP)" \
+    uv run python -m pytest -m live tests/test_live.py -q --no-cov "$@") || die "live tests failed"
+  echo "review $out (git diff), then run: uv run pytest tests/test_lab_replay.py"
+}
+
+# nginx with nginx-mod-ubus on port 8080, next to uhttpd; only for `capture`.
+NGINX_CONF=/tmp/aioubus-nginx.conf
+nginx_up() {
+  rssh sh -es <<EOF
+apk add nginx-ssl nginx-mod-ubus >/dev/null
+/etc/init.d/nginx stop 2>/dev/null || true
+/etc/init.d/nginx disable 2>/dev/null || true
+cat > $NGINX_CONF <<'CONF'
+include /etc/nginx/module.d/*.module;
+user root;
+worker_processes 1;
+pid /tmp/aioubus-nginx.pid;
+error_log /tmp/aioubus-nginx.err;
+events { worker_connections 64; }
+http {
+  access_log off;
+  server {
+    listen 8080;
+    location /ubus {
+      ubus_interpreter;
+      ubus_socket_path /var/run/ubus/ubus.sock;
+      ubus_parallel_req 2;
+    }
+  }
+}
+CONF
+nginx -c $NGINX_CONF
+EOF
+}
+nginx_down() {
+  rssh "[ -f /tmp/aioubus-nginx.pid ] && kill \$(cat /tmp/aioubus-nginx.pid); \
+        apk del nginx-ssl nginx-mod-ubus >/dev/null; rm -f /tmp/aioubus-nginx.*" || true
+}
+
+cmd_capture() {
+  vm_running || die "lab not running (lab.sh up)"
+  fakes_ready
+  local out="$LAB_DIR/captures/openwrt-$OPENWRT_VERSION" version rc=0
+  version="$(rssh cat /etc/openwrt_release 2>/dev/null | sed -n "s/^DISTRIB_RELEASE='\(.*\)'/\1/p")"
+  [[ "$version" == "$OPENWRT_VERSION" ]] || die "router runs OpenWrt '$version', not $OPENWRT_VERSION"
 
   # rpcd's root login has `read '*'`, i.e. every ACL group, not every
   # procedure. Without this group, root gets -32002 for these calls instead
   # of the status codes the fixtures are meant to record (method not found,
   # no payload, not found). Installed only for the capture.
   local acl=/usr/share/rpcd/acl.d/aioubus-capture.json
-  rssh "cat > $acl && service rpcd restart" <<'EOF'
+  rssh "cat > $acl && /etc/init.d/rpcd reload" <<'EOF'
 {
 	"aioubus-capture": {
 		"description": "Capture only: makes procedure status codes reachable for root",
@@ -329,14 +414,29 @@ cmd_capture() {
 	}
 }
 EOF
-  sleep 2
-  local rc=0
-  (cd "$REPO" && AIOUBUS_PASSWORD="$ROOT_PASSWORD" AIOUBUS_ACL_USER="$ACL_USER" \
-    AIOUBUS_ACL_PASSWORD="$ACL_PASSWORD" uv run python scripts/capture_fixtures.py \
-    "http://$ROUTER/ubus" "$out" "$OPENWRT_VERSION (QEMU x86-64, mac80211_hwsim)") || rc=$?
-  rssh "rm -f $acl && service rpcd restart"
+  sleep 1
+  capture_to() { # url out tag
+    (cd "$REPO" && AIOUBUS_PASSWORD="$ROOT_PASSWORD" AIOUBUS_ACL_USER="$ACL_USER" \
+      AIOUBUS_ACL_PASSWORD="$ACL_PASSWORD" uv run python scripts/capture_fixtures.py "$@")
+  }
+  log "capturing over uhttpd"
+  capture_to "http://$ROUTER/ubus" "$out" \
+    "$OPENWRT_VERSION via uhttpd-mod-ubus (QEMU x86-64, mac80211_hwsim)" || rc=$?
+  if (( rc == 0 )); then
+    log "capturing over nginx (installed for the capture)"
+    local nginx
+    if nginx_up; then
+      nginx="$(rssh "apk info nginx-mod-ubus | sed -n '1s/ description:\$//p'")"
+      capture_to "http://$ROUTER:8080/ubus" "$out-nginx" \
+        "$OPENWRT_VERSION via $nginx (QEMU x86-64, mac80211_hwsim)" || rc=$?
+    else
+      rc=1
+    fi
+    nginx_down
+  fi
+  rssh "rm -f $acl && /etc/init.d/rpcd reload"
   (( rc == 0 )) || die "capture failed"
-  echo "review, then copy what is useful into tests/fixtures/"
+  echo "review $out and $out-nginx, then copy what is useful into tests/fixtures/"
 }
 
 cmd_status() {
@@ -373,6 +473,8 @@ case "$cmd" in
   up)        cmd_up ;;
   accounts)  cmd_accounts ;;
   test)      cmd_test "$@" ;;
+  package)   cmd_package ;;
+  record)    cmd_record "$@" ;;
   capture)   cmd_capture ;;
   fakes)     fakedevs "$@" ;;
   status)    cmd_status ;;
@@ -382,6 +484,6 @@ case "$cmd" in
   stop)      cmd_stop ;;
   reset)     cmd_reset ;;
   destroy)   cmd_destroy ;;
-  ""|-h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' ;;
+  ""|-h|--help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) die "unknown command: $cmd (see lab.sh --help)" ;;
 esac

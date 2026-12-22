@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# fakedevs.sh - generate fake wired and Wi-Fi devices against the OpenWrt test VM (see lab.sh)
+# fakedevs.sh - generate fake LAN and Wi-Fi devices against the OpenWrt test VM (see lab.sh)
 #
-# Wired fakes: network namespaces on the host bridge (br-owrt). Depending on their
+# LAN fakes:   network namespaces on the host bridge (br-owrt). Depending on their
 #              profile (see the device table) they take a DHCP lease or use a fixed
 #              address, and a keepalive ping keeps them in the router's ARP table.
 # Wi-Fi fakes: station interfaces on mac80211_hwsim radios inside the VM,
@@ -9,14 +9,14 @@
 #
 # Usage (run as root, e.g. via sudo):
 #   fakedevs.sh setup                    push Wi-Fi station configs to the router
-#   fakedevs.sh up   <name|all|wired|wifi>
-#   fakedevs.sh down <name|all|wired|wifi> [--hard]
-#   fakedevs.sh sleep <name|wired>       wired only: link down, keeps address and lease; `up` wakes it
+#   fakedevs.sh up   <name|all|lan|wifi>
+#   fakedevs.sh down <name|all|lan|wifi> [--hard]
+#   fakedevs.sh sleep <name|lan>       lan only: link down, keeps address and lease; `up` wakes it
 #   fakedevs.sh churn [interval_s] [rounds]   randomly toggle "mobile" devices (rounds 0 = forever)
 #   fakedevs.sh wait [timeout_s]         wait until every Wi-Fi fake that is up has associated
 #   fakedevs.sh status
 #   fakedevs.sh list
-#   fakedevs.sh expect <wired|fixed|wifi>  print "mac=name,..." of fakes that are up (no root needed)
+#   fakedevs.sh expect <lan|fixed|wifi>  print "mac=name,..." of fakes that are up (no root needed)
 #   fakedevs.sh cleanup                  remove all fakes and router-side config
 #
 # Settings come from lab.env (ROUTER, BRIDGE, SSID, PSK, LAB_NET, LAB_DIR);
@@ -33,11 +33,11 @@ STATE_DIR="/run/fakedevs"
 
 # ---------------------------------------------------------------------------
 # Device table
-#   name | medium (wired|wifi) | MAC | role (static|mobile) | profile | description
+#   name | medium (lan|wifi) | MAC | role (static|mobile) | profile | description
 # Wi-Fi devices are assigned radio1..radio7 in table order (radio0 is the AP).
 # MACs starting with 02: are locally administered, like phones with randomized MACs.
 #
-# Profiles (wired only; Wi-Fi fakes are stations on the router and take no address):
+# Profiles (lan only; Wi-Fi fakes are stations on the router and take no address):
 #   dhcp            DHCP lease, sends its hostname
 #   dhcp-noname     DHCP lease, sends no hostname (many IoT devices)
 #   fixed-ip        address set on the device, outside the DHCP pool; no lease, no name
@@ -46,15 +46,15 @@ STATE_DIR="/run/fakedevs"
 #                   neighbour entry goes STALE while it is still there
 # ---------------------------------------------------------------------------
 DEVICES=(
-  "nas|wired|00:11:32:a1:00:01|static|dhcp|Synology NAS"
-  "hue-bridge|wired|00:17:88:a1:00:02|static|dhcp|Philips Hue bridge"
-  "raspberrypi|wired|dc:a6:32:a1:00:03|static|dhcp|Raspberry Pi 4"
-  "sonos-wired|wired|00:0e:58:a1:00:04|static|dhcp|Sonos speaker"
-  "desktop|wired|02:00:00:a1:00:05|mobile|dhcp|Desktop PC (sleeps)"
-  "printer|wired|00:80:77:a1:00:06|static|fixed-ip|Network printer (fixed IP)"
-  "homeserver|wired|02:00:00:a1:00:07|static|fixed-ip-named|Home server (fixed IP, named on the router)"
-  "ipcam|wired|9c:8e:cd:a1:00:08|static|dhcp-noname|PoE camera (no DHCP hostname)"
-  "tv|wired|a8:23:fe:a1:00:09|static|dhcp,quiet|Smart TV in standby"
+  "nas|lan|00:11:32:a1:00:01|static|dhcp|Synology NAS"
+  "hue-bridge|lan|00:17:88:a1:00:02|static|dhcp|Philips Hue bridge"
+  "raspberrypi|lan|dc:a6:32:a1:00:03|static|dhcp|Raspberry Pi 4"
+  "sonos-wired|lan|00:0e:58:a1:00:04|static|dhcp|Sonos speaker"
+  "desktop|lan|02:00:00:a1:00:05|mobile|dhcp|Desktop PC (sleeps)"
+  "printer|lan|00:80:77:a1:00:06|static|fixed-ip|Network printer (fixed IP)"
+  "homeserver|lan|02:00:00:a1:00:07|static|fixed-ip-named|Home server (fixed IP, named on the router)"
+  "ipcam|lan|9c:8e:cd:a1:00:08|static|dhcp-noname|PoE camera (no DHCP hostname)"
+  "tv|lan|a8:23:fe:a1:00:09|static|dhcp,quiet|Smart TV in standby"
   "iphone|wifi|f0:18:98:b2:00:01|mobile|-|iPhone (fixed MAC)"
   "android|wifi|02:5a:3c:b2:00:02|mobile|-|Android phone (randomized MAC)"
   "laptop|wifi|02:00:00:b2:00:03|mobile|-|Laptop"
@@ -110,14 +110,14 @@ wifi_radio_of() { # radioN for a wifi device, by order among wifi devices
 
 uci_name() { echo "fake_${1//-/_}"; }
 
-select_names() { # expand all|wired|wifi|<name>
+select_names() { # expand all|lan|wifi|<name>
   local sel="$1" r
   for r in "${DEVICES[@]}"; do
     local n m
     n="$(field "$r" 1)"; m="$(field "$r" 2)"
     case "$sel" in
       all) echo "$n" ;;
-      wired|wifi) [[ "$m" == "$sel" ]] && echo "$n" ;;
+      lan|wifi) [[ "$m" == "$sel" ]] && echo "$n" ;;
       *) [[ "$n" == "$sel" ]] && echo "$n" ;;
     esac
   done
@@ -155,15 +155,15 @@ EOF
 }
 
 # ---------------------------------------------------------------------------
-# wired devices
+# lan devices
 # ---------------------------------------------------------------------------
-wired_up() {
+lan_up() {
   local name="$1" rec mac idx ns veth client ip addressing
   rec="$(record_of "$name")"; mac="$(field "$rec" 3)"
   idx="$(index_of "$name")"; ns="fd-$name"; veth="fdv$idx"
   addressing="$(addressing_of "$name")"
 
-  if wired_is_asleep "$name"; then wired_wake "$name"; return; fi
+  if lan_is_asleep "$name"; then lan_wake "$name"; return; fi
   if ip netns list | grep -qw "$ns"; then log "$name already up"; return; fi
 
   ip netns add "$ns"
@@ -179,7 +179,9 @@ wired_up() {
     udhcpc)
       local opts=()
       [[ "$addressing" == dhcp-noname ]] || opts=(-x "hostname:$name")
-      ip netns exec "$ns" busybox udhcpc -i eth0 -q -n -t 5 \
+      # Stays running after the first lease (no -q) and renews it, like a
+      # real client; `down` stops it with the namespace.
+      ip netns exec "$ns" busybox udhcpc -i eth0 -n -t 5 \
         "${opts[@]}" -s "$STATE_DIR/udhcpc.sh" >/dev/null 2>&1 \
         || log "$name: no DHCP lease"
       ;;
@@ -206,7 +208,7 @@ wired_up() {
 
   start_keepalive "$name"
   ip="$(ip -n "$ns" -4 -o addr show dev eth0 | awk '{print $4}' | cut -d/ -f1)"
-  log "UP    wired  $name  $mac  ${ip:-no-ip}  ($(field "$rec" 5))"
+  log "UP    lan  $name  $mac  ${ip:-no-ip}  ($(field "$rec" 5))"
 }
 
 start_keepalive() { # pings keep the router's neighbour entry fresh, like real traffic
@@ -233,28 +235,28 @@ name_on_router() { # name ip: a LuCI "Hostnames" entry, which dnsmasq serves for
 # Asleep: the link is down but the device has not left. It keeps its address
 # and lease, stops answering, and the router's entry goes STALE, then FAILED
 # once the router probes it.
-wired_sleep() {
+lan_sleep() {
   local name="$1"
   ip netns list | grep -qw "fd-$name" || { log "$name is not up"; return; }
-  wired_is_asleep "$name" && return
+  lan_is_asleep "$name" && return
   stop_keepalive "$name"
   ip -n "fd-$name" link set eth0 down
   touch "$STATE_DIR/$name.asleep"
-  log "SLEEP wired  $name  $(field "$(record_of "$name")" 3)"
+  log "SLEEP lan  $name  $(field "$(record_of "$name")" 3)"
 }
 
-wired_wake() {
+lan_wake() {
   local name="$1"
   rm -f "$STATE_DIR/$name.asleep"
   ip -n "fd-$name" link set eth0 up
   ip -n "fd-$name" route replace default via "$ROUTER" dev eth0 2>/dev/null
   start_keepalive "$name"
-  log "WAKE  wired  $name  $(field "$(record_of "$name")" 3)"
+  log "WAKE  lan  $name  $(field "$(record_of "$name")" 3)"
 }
 
-wired_is_asleep() { [[ -f "$STATE_DIR/$1.asleep" ]]; }
+lan_is_asleep() { [[ -f "$STATE_DIR/$1.asleep" ]]; }
 
-wired_down() {
+lan_down() {
   local name="$1" hard="$2"
   local ns="fd-$name" rec mac
   rec="$(record_of "$name")"; mac="$(field "$rec" 3)"
@@ -273,10 +275,10 @@ wired_down() {
     rssh "ip neigh show dev br-lan | grep -i '$mac' | awk '{print \$1}' | \
           while read a; do ip neigh del \$a dev br-lan; done" 2>/dev/null
   fi
-  log "DOWN  wired  $name  $mac$([[ $hard == 1 ]] && echo '  (neighbour flushed)')"
+  log "DOWN  lan  $name  $mac$([[ $hard == 1 ]] && echo '  (neighbour flushed)')"
 }
 
-wired_is_up() { ip netns list | grep -qw "fd-$1" && ! wired_is_asleep "$1"; }
+lan_is_up() { ip netns list | grep -qw "fd-$1" && ! lan_is_asleep "$1"; }
 
 # ---------------------------------------------------------------------------
 # Wi-Fi devices (station interfaces on hwsim radios inside the VM)
@@ -337,22 +339,22 @@ wifi_is_up() {
 # ---------------------------------------------------------------------------
 dev_up() {
   case "$(field "$(record_of "$1")" 2)" in
-    wired) wired_up "$1" ;; wifi) wifi_up "$1" ;;
+    lan) lan_up "$1" ;; wifi) wifi_up "$1" ;;
   esac
 }
 dev_down() {
   case "$(field "$(record_of "$1")" 2)" in
-    wired) wired_down "$1" "$2" ;; wifi) wifi_down "$1" "$2" ;;
+    lan) lan_down "$1" "$2" ;; wifi) wifi_down "$1" "$2" ;;
   esac
 }
 dev_sleep() {
   case "$(field "$(record_of "$1")" 2)" in
-    wired) wired_sleep "$1" ;; wifi) log "$1: Wi-Fi fakes cannot sleep, use down" ;;
+    lan) lan_sleep "$1" ;; wifi) log "$1: Wi-Fi fakes cannot sleep, use down" ;;
   esac
 }
 dev_is_up() {
   case "$(field "$(record_of "$1")" 2)" in
-    wired) wired_is_up "$1" ;; wifi) wifi_is_up "$1" ;;
+    lan) lan_is_up "$1" ;; wifi) wifi_is_up "$1" ;;
   esac
 }
 
@@ -371,7 +373,7 @@ cmd_status() {
   for r in "${DEVICES[@]}"; do
     n="$(field "$r" 1)"
     if dev_is_up "$n"; then state=UP
-    elif [[ "$(field "$r" 2)" == wired ]] && wired_is_asleep "$n"; then state=asleep
+    elif [[ "$(field "$r" 2)" == lan ]] && lan_is_asleep "$n"; then state=asleep
     else state=down; fi
     printf '  %-16s %-6s %-18s %s\n' "$n" "$(field "$r" 2)" "$(field "$r" 3)" "$state"
   done
@@ -411,8 +413,8 @@ cmd_wait() {
 }
 
 # mac=name pairs of the fakes that are up, per kind:
-#   wired  wired DHCP clients; name is empty for dhcp-noname
-#   fixed  wired fixed-IP devices; name is empty unless named on the router
+#   lan  lan DHCP clients; name is empty for dhcp-noname
+#   fixed  lan fixed-IP devices; name is empty unless named on the router
 #   wifi   Wi-Fi stations
 cmd_expect() {
   local kind="$1" r n a name out=()
@@ -420,10 +422,10 @@ cmd_expect() {
     n="$(field "$r" 1)"; name="$n"
     case "$(field "$r" 2)" in
       wifi) [[ "$kind" == wifi ]] || continue ;;
-      wired)
+      lan)
         a="$(addressing_of "$n")"
         if [[ "$a" == fixed-ip* ]]; then [[ "$kind" == fixed ]] || continue
-        else [[ "$kind" == wired ]] || continue
+        else [[ "$kind" == lan ]] || continue
         fi
         [[ "$a" == dhcp-noname || "$a" == fixed-ip ]] && name=""
         ;;
@@ -444,9 +446,9 @@ cmd_churn() {
   while (( rounds == 0 || i < rounds )); do
     n="${mobiles[RANDOM % ${#mobiles[@]}]}"
     if dev_is_up "$n"; then
-      # wired devices also fall asleep; of the rest, half of the departures
+      # lan devices also fall asleep; of the rest, half of the departures
       # are "hard" so both fast and slow expiry get exercised
-      if [[ "$(field "$(record_of "$n")" 2)" == wired ]] && (( RANDOM % 3 == 0 )); then
+      if [[ "$(field "$(record_of "$n")" 2)" == lan ]] && (( RANDOM % 3 == 0 )); then
         dev_sleep "$n"
       else
         dev_down "$n" $((RANDOM % 2))
@@ -463,7 +465,7 @@ cmd_cleanup() {
   local r n
   for r in "${DEVICES[@]}"; do
     n="$(field "$r" 1)"
-    [[ "$(field "$r" 2)" == "wired" ]] && wired_down "$n" 1 >/dev/null
+    [[ "$(field "$r" 2)" == "lan" ]] && lan_down "$n" 1 >/dev/null
   done
   local script=""
   for r in "${DEVICES[@]}"; do
@@ -487,7 +489,7 @@ main() {
   case "$cmd" in
     list) cmd_list; return ;;
     expect)
-      [[ "${1:-}" =~ ^(wired|fixed|wifi)$ ]] || die "usage: expect <wired|fixed|wifi>"
+      [[ "${1:-}" =~ ^(lan|fixed|wifi)$ ]] || die "usage: expect <lan|fixed|wifi>"
       cmd_expect "$1"; return ;;
     ""|-h|--help) sed -n '2,24p' "$0"; return ;;
   esac
@@ -504,7 +506,7 @@ main() {
     setup)   wifi_setup ;;
     up)      for n in $(select_names "${args[0]:-all}"); do dev_up "$n"; done ;;
     down)    for n in $(select_names "${args[0]:-all}"); do dev_down "$n" "$hard"; done ;;
-    sleep)   for n in $(select_names "${args[0]:-wired}"); do dev_sleep "$n"; done ;;
+    sleep)   for n in $(select_names "${args[0]:-lan}"); do dev_sleep "$n"; done ;;
     wait)    cmd_wait "${args[0]:-60}" ;;
     churn)   cmd_churn "${args[0]:-30}" "${args[1]:-0}" ;;
     status)  cmd_status ;;

@@ -29,8 +29,9 @@ gets ``-32002`` for these calls: its login grants every ACL group, not every
 procedure.
 
 ``openwrt-25.12.5-hwsim`` was captured from the QEMU lab with
-``real_test/lab.sh capture``, which installs the capture-only group for the
-duration of the capture.
+``real_test/lab.sh capture``. That command captures over uhttpd and over
+nginx-mod-ubus (installed on port 8080 for the capture), and installs the
+capture-only group for its duration.
 """
 
 import json

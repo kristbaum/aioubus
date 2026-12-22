@@ -1,6 +1,6 @@
 # OpenWrt test lab (QEMU)
 
-A throwaway OpenWrt 25.12 VM on your machine, with fake wired and Wi-Fi
+A throwaway OpenWrt 25.12 VM on your machine, with fake LAN and Wi-Fi
 clients, for testing aioubus against a real rpcd/uhttpd, and later a Home
 Assistant ubus integration. `lab.sh` drives the VM. `fakedevs.sh` creates the
 fake devices. `lab.env` holds the settings both scripts use.
@@ -8,7 +8,7 @@ fake devices. `lab.env` holds the settings both scripts use.
 ## Quick start
 
 Requirements: Linux with KVM, `qemu-system-x86_64`, `busybox` (its `udhcpc`
-gives the wired fakes DHCP leases), `uv`, and sudo. `curl`, `sfdisk` and
+gives the LAN fakes DHCP leases), `uv`, and sudo. `curl`, `sfdisk` and
 `debugfs` are used too. They come with every Debian/Ubuntu install
 (util-linux and e2fsprogs are priority "required").
 
@@ -18,6 +18,8 @@ command -v busybox || sudo apt install busybox-static      # usually already the
 
 ./real_test/lab.sh up      # first run downloads, boots, installs Wi-Fi packages, reboots
 ./real_test/lab.sh test    # fake devices up, then tests/test_live.py over HTTP and HTTPS
+./real_test/lab.sh record  # same over HTTP, recorded for tests/test_lab_replay.py
+./real_test/lab.sh package # build rpcd-acl-aioubus, install it on the router, check it
 ./real_test/lab.sh stop    # or: reset (fresh disk next time), destroy (remove everything)
 ```
 
@@ -54,11 +56,13 @@ and runs `pytest -m live tests/test_live.py` twice, over `http` and over
 | `AIOUBUS_LIVE_PASSWORD` | root password |
 | `AIOUBUS_LIVE_ACL_USER` / `_PASSWORD` | restricted `hass` account |
 | `AIOUBUS_LIVE_LEGACY_USER` / `_PASSWORD` | `olddocs` account with the old HA docs ACL |
-| `AIOUBUS_LIVE_EXPECT_WIRED` | `mac=name,...` of the wired DHCP fakes that are up (`mac=` for one that sends no hostname) |
-| `AIOUBUS_LIVE_EXPECT_FIXED` | `mac=name,...` of the wired fixed-IP fakes that are up (`mac=` for one with no name on the router) |
+| `AIOUBUS_LIVE_EXPECT_LAN` | `mac=name,...` of the LAN DHCP fakes that are up (`mac=` for one that sends no hostname) |
+| `AIOUBUS_LIVE_EXPECT_FIXED` | `mac=name,...` of the LAN fixed-IP fakes that are up (`mac=` for one with no name on the router) |
 | `AIOUBUS_LIVE_EXPECT_WIFI` | `mac=name,...` of the Wi-Fi fakes that are up |
+| `AIOUBUS_LIVE_EXPECT_ARP_SCAN` | `1`: `arp-scan` is installed |
 
-Together the live tests cover:
+The checks are the scenarios in `tests/lab_scenarios.py`, one list per
+account. Together they cover:
 
 - login, every typed wrapper, `list`, and session expiry followed by re-login
 - the restricted ACL: allowed calls work, `file.read /etc/shadow` and
@@ -66,17 +70,16 @@ Together the live tests cover:
   finds every fake without a single re-login
 - the old HA docs ACL: names from the dnsmasq lease file although
   `uci get dhcp` is denied, and Wi-Fi presence through the hostapd fallback
-- wired DHCP fakes appear in `getHostHints` with an IPv4 address and their
+- LAN DHCP fakes appear in `getHostHints` with an IPv4 address and their
   DHCP hostname, and in the dnsmasq lease file read through `file.read`. A
   fake that sends no hostname has a lease and an address, but no name.
-- wired fixed-IP fakes appear in `getHostHints` with an IPv4 address and are
+- LAN fixed-IP fakes appear in `getHostHints` with an IPv4 address and are
   absent from the leases. They have a name only when the router has a
   *Hostnames* entry for them.
-- `get_presence()` and `arp_scan` report every wired fake that is up, DHCP
+- `get_presence()` and `arp_scan` report every LAN fake that is up, DHCP
   and fixed-IP alike, through `arp-scan` or the neighbour table.
 - Wi-Fi fakes appear in `hostapd.* get_clients` as authorized and associated
-  on 2412 MHz, and `getWirelessDevices` returns radios. Fixtures captured
-  from the lab are in `tests/fixtures/openwrt-25.12.5-hwsim/`.
+  on 2412 MHz, and `getWirelessDevices` returns radios.
 
 Arguments after `test` are passed on to pytest: `./real_test/lab.sh test -k wifi -x`.
 
@@ -98,7 +101,7 @@ are up, the presence tests are skipped.
  │ br-owrt 192.168.77.2/24                                          │
  │  ├── tap-owrt ──────────── eth0 = LAN  br-lan 192.168.77.1       │
  │  ├── fdv0 ── netns fd-nas          ┐                             │
- │  ├── fdv1 ── netns fd-hue-bridge   ├─ wired fakes (DHCP clients) │
+ │  ├── fdv1 ── netns fd-hue-bridge   ├─ LAN fakes   (DHCP clients) │
  │  └── ...                           ┘                             │
  │                                                                  │
  │ QEMU user-net ──────────── eth1 = WAN  (internet, for apk)       │
@@ -108,7 +111,7 @@ are up, the presence tests are skipped.
      radio1..5   = Wi-Fi fakes as stations (radio6, radio7 spare)
 ```
 
-Wired fakes are network namespaces on the host bridge. Depending on their
+LAN fakes are network namespaces on the host bridge. Depending on their
 profile they take a real DHCP lease from dnsmasq or use a fixed address, and
 they ping the router every 5 s (quiet ones every 10 min), so the router's
 neighbour table sees them. Wi-Fi fakes are station interfaces
@@ -120,9 +123,9 @@ associate with hostapd, so `get_clients` returns real data.
 
 ```bash
 ./real_test/lab.sh fakes list              # the fleet (no root needed)
-./real_test/lab.sh fakes up all            # or: wired | wifi | <name>
+./real_test/lab.sh fakes up all            # or: lan | wifi | <name>
 ./real_test/lab.sh fakes down iphone --hard
-./real_test/lab.sh fakes sleep desktop     # wired only; `fakes up desktop` wakes it
+./real_test/lab.sh fakes sleep desktop     # LAN fakes only; `fakes up desktop` wakes it
 ./real_test/lab.sh fakes wait 60           # until all Wi-Fi fakes that are up have associated
 ./real_test/lab.sh fakes status            # host view, hostapd associations, leases, neighbours
 ./real_test/lab.sh fakes churn 20 30       # every 20 s toggle a random "mobile" device, 30 rounds
@@ -132,17 +135,17 @@ associate with hostapd, so `get_clients` returns real data.
 
 | Name | Medium | Role | Profile |
 |---|---|---|---|
-| nas, hue-bridge, raspberrypi, sonos-wired | wired | static | `dhcp` |
-| desktop | wired | mobile | `dhcp` |
-| printer | wired | static | `fixed-ip` |
-| homeserver | wired | static | `fixed-ip-named` |
-| ipcam | wired | static | `dhcp-noname` |
-| tv | wired | static | `dhcp,quiet` |
+| nas, hue-bridge, raspberrypi, sonos-wired | lan | static | `dhcp` |
+| desktop | lan | mobile | `dhcp` |
+| printer | lan | static | `fixed-ip` |
+| homeserver | lan | static | `fixed-ip-named` |
+| ipcam | lan | static | `dhcp-noname` |
+| tv | lan | static | `dhcp,quiet` |
 | iphone, android, laptop | wifi | mobile | – |
 | esp32-sensor, nest-thermostat | wifi | static | – |
 
 The profiles cover what a slightly technical home network has. They apply to
-wired fakes only:
+LAN fakes only:
 
 | Profile | Device does | Router sees |
 |---|---|---|
@@ -152,10 +155,10 @@ wired fakes only:
 | `fixed-ip-named` | same, and `up` adds an entry under *DHCP and DNS > Hostnames* (`config domain`) | address, and a name from that entry |
 | `…,quiet` | pings the router every 10 min instead of every 5 s | neighbour entry `STALE` most of the time, while the device is there |
 
-`sleep` takes a wired fake's link down without removing it: it keeps its
+`sleep` takes a LAN fake's link down without removing it: it keeps its
 address and lease, stops answering, and the router's neighbour entry goes
 `STALE`, then `FAILED` once the router probes it. That is a PC that went to
-sleep, as opposed to `down`, which unplugs it. `churn` puts wired devices to
+sleep, as opposed to `down`, which unplugs it. `churn` puts LAN devices to
 sleep in a third of their departures.
 
 To change the fleet, edit the `DEVICES` table at the top of `fakedevs.sh`.
@@ -183,13 +186,32 @@ it to disappear:
 
 ## Workflows
 
-**After changing the library:** run `lab.sh up` once (or after a reboot of
-the host), then `lab.sh test` for each change. The unit tests (`uv run pytest`) remain the main suite. The lab
-checks the library against real devices.
+**After changing the library:** the unit tests (`uv run pytest`) are the main
+suite, and they include the replayed lab recordings
+(`tests/test_lab_replay.py`). Use the lab when a change affects what goes over
+the wire: run `lab.sh up` once (or after a reboot of the host), then
+`lab.sh test`.
 
-**Capture fixtures with Wi-Fi data:** `./real_test/lab.sh capture` brings
-the fakes up and runs `scripts/capture_fixtures.py` against the lab. The
-output goes to `real_test/.lab/captures/openwrt-<version>-hwsim/`, including
+**Turn a live check into a CI test:** add it to `tests/lab_scenarios.py`,
+then run `./real_test/lab.sh record`. It runs the live suite over HTTP and
+writes each scenario's requests and the router's answers to
+`tests/fixtures/openwrt-<version>-lab/<account>.json` (session tokens
+replaced, passwords redacted). `tests/test_lab_replay.py` then runs the same
+scenario against the recording. Review the diff before committing: the
+recordings contain the fakes' MACs and names and the lab router's own
+addresses, nothing else. `test_live_session_expiry_relogin` waits for the
+router to expire a session and stays live-only.
+
+**Test the OpenWrt package:** `./real_test/lab.sh package` builds
+`rpcd-acl-aioubus` with `openwrt/build.sh` (Docker, OpenWrt SDK), installs
+it on the router, checks the `hass` user, the login and the ACL, and runs
+the `hass` account's live scenarios. The package stays installed.
+
+**Capture fixtures:** `./real_test/lab.sh capture` brings the fakes up and
+runs `scripts/capture_fixtures.py` against the lab, over uhttpd and then
+over nginx (`nginx-ssl` and `nginx-mod-ubus` on port 8080, installed for the
+capture and removed afterwards). The output goes to
+`real_test/.lab/captures/openwrt-<version>/` and `…-nginx/`, including
 `hostapd_get_clients_phy0-ap0.json`. During the capture, `capture` installs a
 temporary ACL group. Without it, root gets `-32002` for some of the error
 scenarios, because root's login grants every ACL group, not every procedure.
@@ -212,8 +234,8 @@ device_tracker:
 ```
 
 Then run `./real_test/lab.sh fakes churn 20` and watch the `device_tracker`
-entities change state. Wired departures with `--hard` and Wi-Fi departures
-should show up within one scan interval. Wired departures without `--hard`
+entities change state. LAN departures with `--hard` and Wi-Fi departures
+should show up within one scan interval. LAN departures without `--hard`
 show up only after the neighbour entry expires, and lease-based sources
 never notice them.
 
@@ -279,11 +301,11 @@ curl -s http://192.168.77.1/ubus -d "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"
   `ssh -i real_test/.lab/id_ed25519 root@fe80::5054:ff:fe77:1%br-owrt`.
 - **`/dev/kvm not writable`:** add yourself to the `kvm` group (log out and
   back in). Without KVM the lab still works, but much slower.
-- **Wired fake gets no lease:** check for `busybox` on the host. Check the
+- **LAN fake gets no lease:** check for `busybox` on the host. Check the
   iptables rule from step 2 (`sudo iptables -S FORWARD | grep br-owrt`), and
   check whether a host firewall (ufw, firewalld) filters bridged traffic.
   Without a DHCP client, the script falls back to a static `.200+` address.
-  That address shows up in ARP, but not in the lease file, and the wired
+  That address shows up in ARP, but not in the lease file, and the LAN
   presence test fails.
 - **`fakes wait` times out:** run `./real_test/lab.sh ssh "logread | grep -E 'hostapd|wpa_supplicant'"`.
   All radios must share band and channel, and `setup` forces `2g`/`1`.

@@ -1,0 +1,197 @@
+{
+ "source": "recorded from OpenWrt 25.12.7 (real_test/ QEMU lab, HTTP)",
+ "username": "hass",
+ "expect": {
+  "lan": {
+   "00:11:32:a1:00:01": "nas",
+   "00:17:88:a1:00:02": "hue-bridge",
+   "dc:a6:32:a1:00:03": "raspberrypi",
+   "00:0e:58:a1:00:04": "sonos-wired",
+   "02:00:00:a1:00:05": "desktop",
+   "9c:8e:cd:a1:00:08": "",
+   "a8:23:fe:a1:00:09": "tv"
+  },
+  "fixed": {
+   "00:80:77:a1:00:06": "",
+   "02:00:00:a1:00:07": "homeserver"
+  },
+  "wifi": {
+   "f0:18:98:b2:00:01": "iphone",
+   "02:5a:3c:b2:00:02": "android",
+   "02:00:00:b2:00:03": "laptop",
+   "24:0a:c4:b2:00:04": "esp32-sensor",
+   "18:b4:30:b2:00:05": "nest-thermostat"
+  },
+  "arp_scan": true
+ },
+ "scenarios": {
+  "restricted_acl": [
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000000",
+      "session",
+      "login",
+      {
+       "username": "hass",
+       "password": "<redacted>"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":[0,{\"ubus_rpc_session\":\"00000000000000000000000000000001\",\"timeout\":300,\"expires\":300,\"acls\":{\"access-group\":{\"aioubus\":[\"read\"]},\"file\":{\"/sbin/ip -4 neigh show\":[\"exec\"],\"/tmp/dhcp.leases\":[\"read\"],\"/usr/bin/arp-scan\":[\"exec\"]},\"ubus\":{\"dhcp\":[\"ipv4leases\"],\"file\":[\"read\",\"exec\"],\"hostapd.*\":[\"get_clients\"],\"iwinfo\":[\"assoclist\"],\"luci-rpc\":[\"getHostHints\",\"getDHCPLeases\",\"getWirelessDevices\",\"getNetworkDevices\",\"getBoardJSON\"],\"system\":[\"board\"],\"uci\":[\"get\"]},\"uci\":{\"dhcp\":[\"read\"],\"firewall\":[\"read\"],\"wireless\":[\"read\"]}},\"data\":{\"username\":\"hass\"}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "luci-rpc",
+      "getHostHints",
+      {}
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":[0,{\"00:0E:58:A1:00:04\":{\"ipaddrs\":[\"192.168.77.147\"],\"ip6addrs\":[]},\"00:11:32:A1:00:01\":{\"ipaddrs\":[\"192.168.77.121\"],\"ip6addrs\":[]},\"00:17:88:A1:00:02\":{\"ipaddrs\":[\"192.168.77.242\"],\"ip6addrs\":[]},\"00:80:77:A1:00:06\":{\"ipaddrs\":[\"192.168.77.55\"],\"ip6addrs\":[\"fe80::280:77ff:fea1:6\"]},\"02:00:00:A1:00:05\":{\"ipaddrs\":[\"192.168.77.122\"],\"ip6addrs\":[]},\"02:00:00:A1:00:07\":{\"ipaddrs\":[\"192.168.77.56\"],\"ip6addrs\":[\"fe80::ff:fea1:7\"],\"name\":\"homeserver.lan\"},\"02:00:00:B2:00:03\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::ff:feb2:3\"]},\"02:5A:3C:B2:00:02\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::5a:3cff:feb2:2\"]},\"18:B4:30:B2:00:05\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::1ab4:30ff:feb2:5\"]},\"24:0A:C4:B2:00:04\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::260a:c4ff:feb2:4\"]},\"52:54:00:77:00:01\":{\"ipaddrs\":[\"192.168.77.1\"],\"ip6addrs\":[\"fe80::5054:ff:fe77:1\"],\"name\":\"OpenWrt.lan\"},\"52:54:00:77:00:02\":{\"ipaddrs\":[\"10.0.2.15\"],\"ip6addrs\":[\"fe80::5054:ff:fe77:2\"]},\"52:55:0A:00:02:02\":{\"ipaddrs\":[\"10.0.2.2\"],\"ip6addrs\":[]},\"52:55:0A:00:02:03\":{\"ipaddrs\":[\"10.0.2.3\"],\"ip6addrs\":[]},\"52:56:00:00:00:02\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::2\"]},\"9C:8E:CD:A1:00:08\":{\"ipaddrs\":[\"192.168.77.134\"],\"ip6addrs\":[]},\"A8:23:FE:A1:00:09\":{\"ipaddrs\":[\"192.168.77.213\"],\"ip6addrs\":[]},\"DC:A6:32:A1:00:03\":{\"ipaddrs\":[\"192.168.77.140\"],\"ip6addrs\":[]},\"F0:18:98:B2:00:01\":{\"ipaddrs\":[],\"ip6addrs\":[\"fe80::f218:98ff:feb2:1\"]},\"FA:F7:CE:31:0D:33\":{\"ipaddrs\":[\"192.168.77.2\"],\"ip6addrs\":[]}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 3,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "system",
+      "board",
+      {}
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":[0,{\"kernel\":\"6.12.122\",\"hostname\":\"OpenWrt\",\"system\":\"AMD Ryzen 3 3100 4-Core Processor\",\"model\":\"QEMU Ubuntu 26.04 PC (i440FX + PIIX, 1996)\",\"board_name\":\"qemu-ubuntu-26-04-pc-i440fx-piix-1996\",\"rootfs_type\":\"ext4\",\"release\":{\"distribution\":\"OpenWrt\",\"version\":\"25.12.7\",\"firmware_url\":\"https://downloads.openwrt.org/\",\"revision\":\"r33553-be3d18fc70\",\"target\":\"x86/64\",\"description\":\"OpenWrt 25.12.7 r33553-be3d18fc70\",\"builddate\":\"1797698925\"}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 4,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "uci",
+      "get",
+      {
+       "config": "dhcp",
+       "type": "dnsmasq"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":4,\"result\":[0,{\"values\":{\"cfg01411c\":{\".anonymous\":true,\".type\":\"dnsmasq\",\".name\":\"cfg01411c\",\".index\":0,\"domainneeded\":\"1\",\"boguspriv\":\"1\",\"filterwin2k\":\"0\",\"localise_queries\":\"1\",\"rebind_protection\":\"1\",\"rebind_localhost\":\"1\",\"local\":\"/lan/\",\"domain\":\"lan\",\"expandhosts\":\"1\",\"nonegcache\":\"0\",\"cachesize\":\"1000\",\"authoritative\":\"1\",\"readethers\":\"1\",\"leasefile\":\"/tmp/dhcp.leases\",\"resolvfile\":\"/tmp/resolv.conf.d/resolv.conf.auto\",\"nonwildcard\":\"1\",\"localservice\":\"1\",\"ednspacket_max\":\"1232\",\"filter_aaaa\":\"0\",\"filter_a\":\"0\"}}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 5,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "file",
+      "read",
+      {
+       "path": "/tmp/dhcp.leases"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":5,\"result\":[0,{\"data\":\"\"}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 6,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "file",
+      "read",
+      {
+       "path": "/etc/shadow"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":6,\"result\":[6]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 7,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "luci",
+      "setLocaltime",
+      {
+       "localtime": 0
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":7,\"error\":{\"code\":-32002,\"message\":\"Access denied\"}}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 8,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000000",
+      "session",
+      "login",
+      {
+       "username": "hass",
+       "password": "<redacted>"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":8,\"result\":[0,{\"ubus_rpc_session\":\"00000000000000000000000000000002\",\"timeout\":300,\"expires\":300,\"acls\":{\"access-group\":{\"aioubus\":[\"read\"]},\"file\":{\"/sbin/ip -4 neigh show\":[\"exec\"],\"/tmp/dhcp.leases\":[\"read\"],\"/usr/bin/arp-scan\":[\"exec\"]},\"ubus\":{\"dhcp\":[\"ipv4leases\"],\"file\":[\"read\",\"exec\"],\"hostapd.*\":[\"get_clients\"],\"iwinfo\":[\"assoclist\"],\"luci-rpc\":[\"getHostHints\",\"getDHCPLeases\",\"getWirelessDevices\",\"getNetworkDevices\",\"getBoardJSON\"],\"system\":[\"board\"],\"uci\":[\"get\"]},\"uci\":{\"dhcp\":[\"read\"],\"firewall\":[\"read\"],\"wireless\":[\"read\"]}},\"data\":{\"username\":\"hass\"}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 9,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000002",
+      "luci",
+      "setLocaltime",
+      {
+       "localtime": 0
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"error\":{\"code\":-32002,\"message\":\"Access denied\"}}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 10,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000002",
+      "file",
+      "exec",
+      {
+       "command": "/sbin/ip",
+       "params": [
+        "-4",
+        "neigh",
+        "show",
+        "dev",
+        "br-lan"
+       ]
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":10,\"result\":[6]}"
+   }
+  ]
+ }
+}

@@ -1,0 +1,303 @@
+"""Checks that run against a real router and against recordings of one.
+
+``tests/test_live.py`` runs every scenario against a live device (the QEMU
+lab in ``real_test/``, or any router), and can record the HTTP exchanges of
+each run. ``tests/test_lab_replay.py`` replays those recordings, so the same
+checks run in CI without a router. The recordings live in
+``tests/fixtures/openwrt-<version>-lab/<account>.json``.
+
+A scenario receives a :class:`Lab`: a client logged in as one account, the
+hosts the router is expected to see, and a login counter.
+"""
+
+import contextlib
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+
+import pytest
+
+from aioubus import (
+    CapabilityReason,
+    HostapdClient,
+    HostHint,
+    PresenceSource,
+    UbusCallError,
+    UbusClient,
+    UbusNotFoundError,
+    UbusPermissionError,
+)
+
+
+@dataclass(frozen=True)
+class Expect:
+    """Hosts the router must see; an empty name means it knows no name."""
+
+    lan: dict[str, str] = field(default_factory=dict)
+    """DHCP clients on the LAN."""
+    fixed: dict[str, str] = field(default_factory=dict)
+    """Hosts with a fixed address (no lease)."""
+    wifi: dict[str, str] = field(default_factory=dict)
+    """Stations on the router's own AP."""
+    arp_scan: bool = False
+    """``arp-scan`` is installed."""
+
+
+@dataclass
+class Lab:
+    client: UbusClient
+    expect: Expect
+    logins: Callable[[], int]
+
+
+type Scenario = Callable[[Lab], Awaitable[None]]
+
+
+def assert_hint_name(hint: HostHint, expected: str) -> None:
+    """Check a host-hint name against an expected name (empty: no name)."""
+    if not expected:
+        assert hint.name is None, hint
+        return
+    # Hint names come from reverse DNS, so dnsmasq appends the local domain
+    # ("nas.lan"); the lease file has the bare DHCP hostname.
+    assert (hint.name or "").partition(".")[0] == expected, hint
+
+
+def need(condition: object, what: str) -> None:
+    if not condition:
+        pytest.skip(reason=f"no {what} expected on this router")
+
+
+# -- root ---------------------------------------------------------------------
+
+
+async def read_everything(lab: Lab) -> None:
+    live = lab.client
+    info = await live.login()
+    assert info.timeout > 0
+
+    hints = await live.get_host_hints()
+    assert hints
+    assert all(mac == mac.lower() for mac in hints)
+
+    await live.get_dhcp_leases()
+    board = await live.get_system_board()
+    assert board.release.distribution == "OpenWrt"
+    await live.get_board_json()
+    assert await live.get_network_devices()
+    sections = await live.uci_get_config("dhcp")
+    assert sections
+    await live.list_hostapd_interfaces()
+    assert "session" in await live.list_object_names()
+    assert "luci-rpc" in await live.list_objects("luci-rpc")
+
+
+async def uci_missing(lab: Lab) -> None:
+    with pytest.raises(UbusNotFoundError):
+        await lab.client.uci_get_section("dhcp", "doesnotexist")
+    with pytest.raises(UbusNotFoundError):
+        await lab.client.uci_get_option("dhcp", "lan", "doesnotexist")
+    # uci ACLs are per config name, and no ACL names a config that does not exist.
+    with pytest.raises(UbusPermissionError):
+        await lab.client.uci_get_config("doesnotexist")
+
+
+async def dnsmasq_or_odhcpd(lab: Lab) -> None:
+    try:
+        await lab.client.get_dnsmasq_leases()
+    except UbusNotFoundError:
+        pytest.skip(reason="no dnsmasq lease file")
+    with contextlib.suppress(UbusNotFoundError):  # odhcpd-ipv6only
+        await lab.client.get_odhcpd_ipv4_leases()
+
+
+async def wireless_or_not_found(lab: Lab) -> None:
+    try:
+        radios = await lab.client.get_wireless_devices()
+    except UbusNotFoundError:
+        return
+    for iface in await lab.client.list_hostapd_interfaces():
+        await lab.client.get_hostapd_clients(iface)
+    assert radios is not None
+
+
+async def lan_hosts_visible(lab: Lab) -> None:
+    expect = lab.expect.lan
+    need(expect, "LAN DHCP clients")
+    hints = await lab.client.get_host_hints()
+    assert expect.keys() <= hints.keys()
+    for mac, name in expect.items():
+        assert hints[mac].ipv4_addresses, mac
+        assert_hint_name(hints[mac], name)
+
+    leases = {lease.mac: lease for lease in await lab.client.get_dnsmasq_leases()}
+    assert expect.keys() <= leases.keys()
+    for mac, name in expect.items():
+        assert leases[mac].hostname == (name or None)
+
+
+async def fixed_ip_hosts_visible(lab: Lab) -> None:
+    # Known to the router only through its neighbour table, plus a name when
+    # one is configured on the router; never through a lease.
+    expect = lab.expect.fixed
+    need(expect, "fixed-IP hosts")
+    hints = await lab.client.get_host_hints()
+    assert expect.keys() <= hints.keys()
+    for mac, name in expect.items():
+        assert hints[mac].ipv4_addresses, mac
+        assert_hint_name(hints[mac], name)
+
+    leases = {lease.mac for lease in await lab.client.get_dnsmasq_leases()}
+    assert not expect.keys() & leases
+
+
+async def wifi_stations_associated(lab: Lab) -> None:
+    need(lab.expect.wifi, "Wi-Fi stations")
+    interfaces = await lab.client.list_hostapd_interfaces()
+    assert interfaces
+    stations: dict[str, HostapdClient] = {}
+    for iface in interfaces:
+        result = await lab.client.get_hostapd_clients(iface)
+        assert result.frequency == 2412  # lab AP: 2.4 GHz, channel 1
+        stations.update(result.clients)
+    assert lab.expect.wifi.keys() <= stations.keys()
+    for mac in lab.expect.wifi:
+        assert stations[mac].authorized
+        assert stations[mac].associated
+
+    assert await lab.client.get_wireless_devices()
+
+
+async def wifi_and_neighbors(lab: Lab) -> None:
+    for iface in await lab.client.list_wifi_ap_interfaces():
+        stations = await lab.client.get_iwinfo_assoclist(iface)
+        assert all(s.mac == s.mac.lower() for s in stations)
+        if lab.expect.wifi:
+            assert lab.expect.wifi.keys() <= {s.mac for s in stations if s.authorized}
+    neighbors = await lab.client.get_ipv4_neighbors()
+    assert all(n.mac is None or n.mac == n.mac.lower() for n in neighbors)
+    assert await lab.client.list_lan_interfaces()
+
+
+async def presence(lab: Lab) -> None:
+    expect = lab.expect
+    result = await lab.client.get_presence()
+    assert all(mac == client.mac for mac, client in result.clients.items())
+    assert all(client.sources for client in result.clients.values())
+    if expect.wifi:
+        assert result.wifi_available
+        for mac in expect.wifi:
+            assert "wifi" in result.clients[mac].sources, mac
+    if expect.arp_scan:
+        assert result.arp_scan_available
+        # Fixed-IP hosts have no lease: ARP and the neighbour table are all there is.
+        for mac in expect.lan.keys() | expect.fixed.keys():
+            assert {"arp", "neighbor"} & result.clients[mac].sources, mac
+
+
+async def arp_scan(lab: Lab) -> None:
+    need(lab.expect.arp_scan, "arp-scan")
+    (lan, *_) = await lab.client.list_lan_interfaces()
+    own = str(lan.addresses[0].ip)
+    hints = await lab.client.get_host_hints()
+    targets = [ip for hint in hints.values() for ip in hint.ipv4_addresses if ip != own]
+    replies = await lab.client.arp_scan(lan.device, targets)
+    assert lab.expect.lan.keys() | lab.expect.fixed.keys() <= replies.keys()
+    with pytest.raises(UbusCallError):
+        await lab.client.arp_scan("nosuchdev0", targets[:1] or [own])
+
+
+# -- the account from openwrt/setup.sh ----------------------------------------
+
+
+async def restricted_acl(lab: Lab) -> None:
+    client = lab.client
+    assert await client.get_host_hints()
+    await client.get_system_board()
+    await client.get_dnsmasq_leases()
+    with pytest.raises(UbusPermissionError):
+        await client.file_read("/etc/shadow")
+    with pytest.raises(UbusPermissionError):
+        await client.call("luci", "setLocaltime", localtime=0)
+    with pytest.raises(UbusPermissionError):
+        await client.file_exec("/sbin/ip", ["-4", "neigh", "show", "dev", "br-lan"])
+
+
+async def restricted_acl_presence(lab: Lab) -> None:
+    # Everything get_presence() uses is in the documented ACL: no call is
+    # rejected, so the only logins are the first one and check_capabilities().
+    expect = lab.expect
+    result = await lab.client.get_presence()
+    caps = await lab.client.check_capabilities()
+    assert lab.logins() == 2, lab.logins()
+    assert result.arp_scan_available == expect.arp_scan
+    ok = CapabilityReason.OK
+    for status in (result.status, caps):
+        assert all(s.reason is ok for s in status.inputs.values()), status
+        if expect.wifi:
+            assert status.sources[PresenceSource.WIFI].reason is ok
+        if expect.arp_scan:
+            assert status.sources[PresenceSource.ARP].reason is ok
+            assert status.sources[PresenceSource.NEIGHBOR].reason is ok
+    if expect.wifi:
+        assert result.wifi_available
+        assert expect.wifi.keys() <= {
+            mac for mac, c in result.clients.items() if "wifi" in c.sources
+        }
+    if expect.arp_scan:
+        for mac in expect.lan.keys() | expect.fixed.keys():
+            assert {"arp", "neighbor"} & result.clients[mac].sources, mac
+        # DHCP clients carry the name they sent; fixed-IP hosts named on the
+        # router get the host hint's reverse-DNS name ("homeserver.lan").
+        for mac, name in expect.lan.items():
+            assert result.clients[mac].hostname == (name or None), result.clients[mac]
+        for mac, name in expect.fixed.items():
+            hostname = result.clients[mac].hostname
+            assert (hostname or "").partition(".")[0] == name, result.clients[mac]
+
+
+# -- the ACL from Home Assistant's docs before aioubus 0.6 --------------------
+
+
+async def legacy_acl(lab: Lab) -> None:
+    client, expect = lab.client, lab.expect
+    # `uci get dhcp` is denied: the lease file is read from its default path.
+    leases = {lease.mac: lease for lease in await client.get_dnsmasq_leases()}
+    for mac, name in expect.lan.items():
+        assert mac in leases, mac
+        assert (leases[mac].hostname or "") == name, leases[mac]
+    # No luci-rpc, iwinfo or file exec: Wi-Fi through the hostapd fallback only.
+    result = await client.get_presence()
+    assert not result.arp_scan_available
+    assert all(c.sources == {"wifi"} for c in result.clients.values())
+    if expect.wifi:
+        assert result.wifi_available
+        assert expect.wifi.keys() <= result.clients.keys()
+        assert result.status.sources[PresenceSource.WIFI].reason is CapabilityReason.OK
+    # The ACL is checked locally: nothing denied is sent, nothing re-logs in.
+    denied = CapabilityReason.ACL_DENIED
+    assert result.status.sources[PresenceSource.ARP].reason is denied
+    assert result.status.sources[PresenceSource.NEIGHBOR].reason is denied
+    await client.get_presence()
+    assert lab.logins() == 1, lab.logins()
+
+
+SCENARIOS: dict[str, dict[str, Scenario]] = {
+    "root": {
+        f.__name__: f
+        for f in (
+            read_everything,
+            uci_missing,
+            dnsmasq_or_odhcpd,
+            wireless_or_not_found,
+            lan_hosts_visible,
+            fixed_ip_hosts_visible,
+            wifi_stations_associated,
+            wifi_and_neighbors,
+            presence,
+            arp_scan,
+        )
+    },
+    "acl": {f.__name__: f for f in (restricted_acl, restricted_acl_presence)},
+    "legacy": {f.__name__: f for f in (legacy_acl,)},
+}
+"""Scenarios per account: root, the ``openwrt/setup.sh`` account, the old-docs account."""
