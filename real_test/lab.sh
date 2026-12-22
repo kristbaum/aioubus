@@ -287,6 +287,7 @@ live_env() { # live_env <scheme>
   echo "AIOUBUS_LIVE_EXPECT_LAN=$("$HERE/fakedevs.sh" expect lan)"
   echo "AIOUBUS_LIVE_EXPECT_FIXED=$("$HERE/fakedevs.sh" expect fixed)"
   echo "AIOUBUS_LIVE_EXPECT_WIFI=$("$HERE/fakedevs.sh" expect wifi)"
+  echo "AIOUBUS_LIVE_EXPECT_IPV6=$("$HERE/fakedevs.sh" expect ipv6)"
   echo "AIOUBUS_LIVE_EXPECT_ARP_SCAN=1"
 }
 

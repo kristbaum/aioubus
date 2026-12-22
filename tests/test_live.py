@@ -6,7 +6,7 @@
     [AIOUBUS_LIVE_ACL_USER=hass AIOUBUS_LIVE_ACL_PASSWORD=...] \\
     [AIOUBUS_LIVE_LEGACY_USER=olddocs AIOUBUS_LIVE_LEGACY_PASSWORD=...] \\
     [AIOUBUS_LIVE_EXPECT_LAN=mac=name,... AIOUBUS_LIVE_EXPECT_FIXED=mac=name,...] \\
-    [AIOUBUS_LIVE_EXPECT_WIFI=mac=name,...] \\
+    [AIOUBUS_LIVE_EXPECT_WIFI=mac=name,...] [AIOUBUS_LIVE_EXPECT_IPV6=mac=mode,...] \\
     [AIOUBUS_LIVE_EXPECT_ARP_SCAN=1] \\
     [AIOUBUS_LIVE_RECORD=tests/fixtures/openwrt-<version>-lab] \\
     pytest -m live
@@ -14,7 +14,10 @@
 The checks themselves are in ``lab_scenarios.py``. The ``EXPECT`` variables
 list hosts that must be visible on the router: DHCP clients, hosts with a
 fixed address (no lease), and Wi-Fi stations. An empty name (``mac=``) means
-the router must not know a name for that host. ``AIOUBUS_LIVE_EXPECT_ARP_SCAN``
+the router must not know a name for that host. ``AIOUBUS_LIVE_EXPECT_IPV6``
+lists LAN hosts with IPv6 by mode (``ll``, ``slaac``, ``temp``, ``dhcp-noname``,
+``dhcp:<name>``, see ``Expect.ipv6``); those not listed as DHCP or fixed-IP
+hosts are IPv6 only. ``AIOUBUS_LIVE_EXPECT_ARP_SCAN``
 asserts that ``arp-scan`` is installed. The QEMU lab in ``real_test/`` sets
 them from its fake devices (``lab.sh test``).
 
@@ -56,6 +59,7 @@ EXPECT = Expect(
     lan=expected_hosts("AIOUBUS_LIVE_EXPECT_LAN"),
     fixed=expected_hosts("AIOUBUS_LIVE_EXPECT_FIXED"),
     wifi=expected_hosts("AIOUBUS_LIVE_EXPECT_WIFI"),
+    ipv6=expected_hosts("AIOUBUS_LIVE_EXPECT_IPV6"),
     arp_scan=bool(os.environ.get("AIOUBUS_LIVE_EXPECT_ARP_SCAN")),
 )
 

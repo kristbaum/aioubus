@@ -59,6 +59,7 @@ and runs `pytest -m live tests/test_live.py` twice, over `http` and over
 | `AIOUBUS_LIVE_EXPECT_LAN` | `mac=name,...` of the LAN DHCP fakes that are up (`mac=` for one that sends no hostname) |
 | `AIOUBUS_LIVE_EXPECT_FIXED` | `mac=name,...` of the LAN fixed-IP fakes that are up (`mac=` for one with no name on the router) |
 | `AIOUBUS_LIVE_EXPECT_WIFI` | `mac=name,...` of the Wi-Fi fakes that are up |
+| `AIOUBUS_LIVE_EXPECT_IPV6` | `mac=mode,...` of the LAN fakes with IPv6 that are up: `ll`, `slaac`, `temp`, `dhcp-noname` or `dhcp:<name>`. Those in neither `LAN` nor `FIXED` are IPv6 only |
 | `AIOUBUS_LIVE_EXPECT_ARP_SCAN` | `1`: `arp-scan` is installed |
 
 The checks are the scenarios in `tests/lab_scenarios.py`, one list per
@@ -80,6 +81,12 @@ account. Together they cover:
   and fixed-IP alike, through `arp-scan` or the neighbour table.
 - Wi-Fi fakes appear in `hostapd.* get_clients` as authorized and associated
   on 2412 MHz, and `getWirelessDevices` returns radios.
+- IPv6: fakes with a SLAAC, privacy or DHCPv6 address appear in
+  `getHostHints` with a non-link-local IPv6 address; IPv6-only fakes there
+  have no IPv4 address. DHCPv6 fakes have an odhcpd lease with their MAC and
+  the name they sent; SLAAC fakes have none. `get_presence()` reports
+  dual-stack fakes through ARP or the neighbour table and does **not**
+  report IPv6-only fakes on the LAN (it uses IPv4 only).
 
 Arguments after `test` are passed on to pytest: `./real_test/lab.sh test -k wifi -x`.
 
@@ -112,9 +119,10 @@ are up, the presence tests are skipped.
 ```
 
 LAN fakes are network namespaces on the host bridge. Depending on their
-profile they take a real DHCP lease from dnsmasq or use a fixed address, and
-they ping the router every 5 s (quiet ones every 10 min), so the router's
-neighbour table sees them. Wi-Fi fakes are station interfaces
+profile they speak IPv4, IPv6 or both, take real leases from dnsmasq
+(DHCP) and odhcpd (DHCPv6) or use fixed and SLAAC addresses, and they ping
+the router every 5 s (quiet ones every 10 min) over each family they have,
+so the router's neighbour tables see them. Wi-Fi fakes are station interfaces
 on virtual radios inside the VM. `mac80211_hwsim` must run in the guest
 kernel, which is why this is a VM and not a container. The stations really
 associate with hostapd, so `get_clients` returns real data.
@@ -133,19 +141,21 @@ associate with hostapd, so `get_clients` returns real data.
 
 `lab.sh fakes ...` runs `sudo real_test/fakedevs.sh ...`. The default fleet:
 
-| Name | Medium | Role | Profile |
-|---|---|---|---|
-| nas, hue-bridge, raspberrypi, sonos-wired | lan | static | `dhcp` |
-| desktop | lan | mobile | `dhcp` |
-| printer | lan | static | `fixed-ip` |
-| homeserver | lan | static | `fixed-ip-named` |
-| ipcam | lan | static | `dhcp-noname` |
-| tv | lan | static | `dhcp,quiet` |
-| iphone, android, laptop | wifi | mobile | – |
-| esp32-sensor, nest-thermostat | wifi | static | – |
+The LAN fakes cover every combination of IPv4 and IPv6 profile once, and
+`quiet` once per family (`fakes list` shows each fake's profile):
 
-The profiles cover what a slightly technical home network has. They apply to
-LAN fakes only:
+| IPv4 / IPv6 | off | `v6-ll` | `v6-slaac` | `v6-temp` | `v6-dhcp` | `v6-dhcp-noname` |
+|---|---|---|---|---|---|---|
+| `dhcp` | sonos-wired, tv (quiet) | hue-bridge | raspberrypi | desktop (mobile) | nas | game-console (quiet) |
+| `dhcp-noname` | smart-plug | sat-receiver | media-player | tablet-dock | voip-phone | ipcam |
+| `fixed-ip` | ups | plc | printer | workstation | nvr | kvm-switch |
+| `fixed-ip-named` | switch | pihole | hypervisor | dev-box | homeserver | backup-nas |
+| `none` | – | matter-plug (quiet) | thread-br | v6-laptop (mobile) | v6-server | v6-camera |
+
+The Wi-Fi fakes are iphone, android and laptop (mobile), and esp32-sensor
+and nest-thermostat (static).
+
+A LAN fake's profile is `<ipv4>[,<ipv6>][,quiet]`:
 
 | Profile | Device does | Router sees |
 |---|---|---|
@@ -153,7 +163,19 @@ LAN fakes only:
 | `dhcp-noname` | takes a lease without a hostname, like many IoT devices | lease and address, no name |
 | `fixed-ip` | uses an address set on the device, below the DHCP pool (`.50+`) | address from the neighbour table only |
 | `fixed-ip-named` | same, and `up` adds an entry under *DHCP and DNS > Hostnames* (`config domain`) | address, and a name from that entry |
-| `…,quiet` | pings the router every 10 min instead of every 5 s | neighbour entry `STALE` most of the time, while the device is there |
+| `none` | no IPv4 (IPv6-only device) | only what IPv6 shows |
+| no IPv6 profile | IPv6 disabled on the device | nothing over IPv6 |
+| `v6-ll` | link-local address only, ignores router advertisements | a link-local neighbour entry |
+| `v6-slaac` | SLAAC address from the router's ULA prefix (EUI-64) | that address in the IPv6 neighbour table |
+| `v6-temp` | SLAAC plus privacy addresses, rotated every few minutes in the lab | changing addresses for the same MAC |
+| `v6-dhcp` | DHCPv6 address, sends its hostname as Client FQDN; no SLAAC | an odhcpd lease with the name |
+| `v6-dhcp-noname` | DHCPv6 address without a hostname; no SLAAC | an odhcpd lease without a name |
+| `…,quiet` | pings the router every 10 min instead of every 5 s | neighbour entries `STALE` most of the time, while the device is there |
+
+The router side needs nothing extra: OpenWrt's defaults already announce a
+ULA prefix with SLAAC and run odhcpd as DHCPv6 server on the LAN. busybox's
+`udhcpc6` is the DHCPv6 client; its `fqdn:` option omits the RFC 4704 flags
+byte, so `fakedevs.sh` sends the option as raw bytes.
 
 `sleep` takes a LAN fake's link down without removing it: it keeps its
 address and lease, stops answering, and the router's neighbour entry goes

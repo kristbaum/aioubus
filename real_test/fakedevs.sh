@@ -2,8 +2,9 @@
 # fakedevs.sh - generate fake LAN and Wi-Fi devices against the OpenWrt test VM (see lab.sh)
 #
 # LAN fakes:   network namespaces on the host bridge (br-owrt). Depending on their
-#              profile (see the device table) they take a DHCP lease or use a fixed
-#              address, and a keepalive ping keeps them in the router's ARP table.
+#              profile (see the device table) they speak IPv4, IPv6 or both, take
+#              DHCP/DHCPv6 leases or use fixed or SLAAC addresses, and a keepalive
+#              ping keeps them in the router's neighbour table.
 # Wi-Fi fakes: station interfaces on mac80211_hwsim radios inside the VM,
 #              configured via ssh + uci, so they show up in hostapd get_clients.
 #
@@ -16,7 +17,7 @@
 #   fakedevs.sh wait [timeout_s]         wait until every Wi-Fi fake that is up has associated
 #   fakedevs.sh status
 #   fakedevs.sh list
-#   fakedevs.sh expect <lan|fixed|wifi>  print "mac=name,..." of fakes that are up (no root needed)
+#   fakedevs.sh expect <lan|fixed|wifi|ipv6>  print "mac=value,..." of fakes that are up (no root needed)
 #   fakedevs.sh cleanup                  remove all fakes and router-side config
 #
 # Settings come from lab.env (ROUTER, BRIDGE, SSID, PSK, LAB_NET, LAB_DIR);
@@ -38,23 +39,64 @@ STATE_DIR="/run/fakedevs"
 # MACs starting with 02: are locally administered, like phones with randomized MACs.
 #
 # Profiles (lan only; Wi-Fi fakes are stations on the router and take no address):
+#   <ipv4>[,<ipv6>][,quiet]
+#
+#   IPv4:
 #   dhcp            DHCP lease, sends its hostname
 #   dhcp-noname     DHCP lease, sends no hostname (many IoT devices)
 #   fixed-ip        address set on the device, outside the DHCP pool; no lease, no name
 #   fixed-ip-named  fixed-ip, named on the router under DHCP and DNS > Hostnames
-#   ...,quiet       pings the router every 10 min instead of every 5 s, so its
-#                   neighbour entry goes STALE while it is still there
+#   none            no IPv4 at all (IPv6-only device)
+#
+#   IPv6 (without one, IPv6 is disabled on the device):
+#   v6-ll           link-local address only; ignores router advertisements
+#   v6-slaac        SLAAC address from the router's prefix (stable, EUI-64)
+#   v6-temp         SLAAC plus rotating privacy addresses (RFC 8981), as phones
+#                   and desktops use; rotated every few minutes in the lab
+#   v6-dhcp         DHCPv6 address, sends its hostname (Client FQDN); no SLAAC
+#   v6-dhcp-noname  DHCPv6 address, sends no hostname; no SLAAC
+#
+#   quiet           pings the router every 10 min instead of every 5 s, so its
+#                   neighbour entries go STALE while it is still there
+#
+# The LAN fleet covers every IPv4 x IPv6 combination once (5 x 6 - "none" alone),
+# and "quiet" once per family (IPv4 only, dual stack, IPv6 only).
 # ---------------------------------------------------------------------------
 DEVICES=(
-  "nas|lan|00:11:32:a1:00:01|static|dhcp|Synology NAS"
-  "hue-bridge|lan|00:17:88:a1:00:02|static|dhcp|Philips Hue bridge"
-  "raspberrypi|lan|dc:a6:32:a1:00:03|static|dhcp|Raspberry Pi 4"
+  # dual stack and IPv4 only, the original fleet
+  "nas|lan|00:11:32:a1:00:01|static|dhcp,v6-dhcp|Synology NAS"
+  "hue-bridge|lan|00:17:88:a1:00:02|static|dhcp,v6-ll|Philips Hue bridge"
+  "raspberrypi|lan|dc:a6:32:a1:00:03|static|dhcp,v6-slaac|Raspberry Pi 4"
   "sonos-wired|lan|00:0e:58:a1:00:04|static|dhcp|Sonos speaker"
-  "desktop|lan|02:00:00:a1:00:05|mobile|dhcp|Desktop PC (sleeps)"
-  "printer|lan|00:80:77:a1:00:06|static|fixed-ip|Network printer (fixed IP)"
-  "homeserver|lan|02:00:00:a1:00:07|static|fixed-ip-named|Home server (fixed IP, named on the router)"
-  "ipcam|lan|9c:8e:cd:a1:00:08|static|dhcp-noname|PoE camera (no DHCP hostname)"
+  "desktop|lan|02:00:00:a1:00:05|mobile|dhcp,v6-temp|Desktop PC (sleeps)"
+  "printer|lan|00:80:77:a1:00:06|static|fixed-ip,v6-slaac|Network printer (fixed IP)"
+  "homeserver|lan|02:00:00:a1:00:07|static|fixed-ip-named,v6-dhcp|Home server (fixed IP, named on the router)"
+  "ipcam|lan|9c:8e:cd:a1:00:08|static|dhcp-noname,v6-dhcp-noname|PoE camera (no DHCP hostname)"
   "tv|lan|a8:23:fe:a1:00:09|static|dhcp,quiet|Smart TV in standby"
+  # the remaining IPv4 x IPv6 combinations
+  "game-console|lan|02:00:00:a1:00:0a|static|dhcp,v6-dhcp-noname,quiet|Game console in rest mode"
+  "smart-plug|lan|02:00:00:a1:00:0b|static|dhcp-noname|Smart plug (IPv4 only, no hostname)"
+  "sat-receiver|lan|02:00:00:a1:00:0c|static|dhcp-noname,v6-ll|Satellite receiver"
+  "media-player|lan|02:00:00:a1:00:0d|static|dhcp-noname,v6-slaac|Media player"
+  "tablet-dock|lan|02:00:00:a1:00:0e|static|dhcp-noname,v6-temp|Tablet on a wired dock"
+  "voip-phone|lan|02:00:00:a1:00:0f|static|dhcp-noname,v6-dhcp|VoIP desk phone (name over DHCPv6 only)"
+  "ups|lan|02:00:00:a1:00:10|static|fixed-ip|UPS network card (IPv4 only)"
+  "plc|lan|02:00:00:a1:00:11|static|fixed-ip,v6-ll|Powerline adapter"
+  "workstation|lan|02:00:00:a1:00:12|static|fixed-ip,v6-temp|Workstation (fixed IPv4)"
+  "nvr|lan|02:00:00:a1:00:13|static|fixed-ip,v6-dhcp|Video recorder (fixed IPv4, DHCPv6)"
+  "kvm-switch|lan|02:00:00:a1:00:14|static|fixed-ip,v6-dhcp-noname|KVM over IP"
+  "switch|lan|02:00:00:a1:00:15|static|fixed-ip-named|Managed switch (IPv4 only, named on the router)"
+  "pihole|lan|02:00:00:a1:00:16|static|fixed-ip-named,v6-ll|DNS server (named on the router)"
+  "hypervisor|lan|02:00:00:a1:00:17|static|fixed-ip-named,v6-slaac|Hypervisor (named on the router)"
+  "dev-box|lan|02:00:00:a1:00:18|static|fixed-ip-named,v6-temp|Development box (named on the router)"
+  "backup-nas|lan|02:00:00:a1:00:19|static|fixed-ip-named,v6-dhcp-noname|Backup NAS (named on the router)"
+  # IPv6 only
+  "matter-plug|lan|02:00:00:c3:00:01|static|none,v6-ll,quiet|Matter plug (link-local only)"
+  "thread-br|lan|02:00:00:c3:00:02|static|none,v6-slaac|Thread border router"
+  "v6-laptop|lan|02:00:00:c3:00:03|mobile|none,v6-temp|Laptop on IPv6 only (sleeps)"
+  "v6-server|lan|02:00:00:c3:00:04|static|none,v6-dhcp|Server with a DHCPv6 lease"
+  "v6-camera|lan|02:00:00:c3:00:05|static|none,v6-dhcp-noname|Camera with a DHCPv6 lease, no name"
+  # Wi-Fi
   "iphone|wifi|f0:18:98:b2:00:01|mobile|-|iPhone (fixed MAC)"
   "android|wifi|02:5a:3c:b2:00:02|mobile|-|Android phone (randomized MAC)"
   "laptop|wifi|02:00:00:b2:00:03|mobile|-|Laptop"
@@ -72,9 +114,18 @@ field() { # field <record> <index 1..6>
   echo "$1" | cut -d'|' -f"$2"
 }
 
-addressing_of() { # dhcp | dhcp-noname | fixed-ip | fixed-ip-named
+addressing_of() { # dhcp | dhcp-noname | fixed-ip | fixed-ip-named | none
   field "$(record_of "$1")" 5 | cut -d, -f1
 }
+
+ipv6_of() { # ll | slaac | temp | dhcp | dhcp-noname, or empty (IPv6 disabled)
+  local flag
+  for flag in $(field "$(record_of "$1")" 5 | tr , ' '); do
+    [[ "$flag" == v6-* ]] && { echo "${flag#v6-}"; return; }
+  done
+}
+
+has_ipv4() { [[ "$(addressing_of "$1")" != none ]]; }
 
 is_quiet() { [[ ",$(field "$(record_of "$1")" 5)," == *,quiet,* ]]; }
 
@@ -143,15 +194,84 @@ write_udhcpc_script() {
   cat > "$STATE_DIR/udhcpc.sh" <<'EOF'
 #!/bin/sh
 case "$1" in
-  deconfig) ip addr flush dev "$interface" ;;
+  deconfig) ip -4 addr flush dev "$interface" ;;
   bound|renew)
-    ip addr flush dev "$interface"
+    ip -4 addr flush dev "$interface"
     ip addr add "$ip/${mask:-24}" dev "$interface"
     [ -n "$router" ] && ip route replace default via "${router%% *}" dev "$interface"
     ;;
 esac
 EOF
   chmod +x "$STATE_DIR/udhcpc.sh"
+  cat > "$STATE_DIR/udhcpc6.sh" <<'EOF'
+#!/bin/sh
+case "$1" in
+  deconfig) ip -6 addr flush dev "$interface" scope global ;;
+  bound|renew) [ -n "$ipv6" ] && ip -6 addr replace "$ipv6/128" dev "$interface" ;;
+esac
+EOF
+  chmod +x "$STATE_DIR/udhcpc6.sh"
+}
+
+router6() { # router6 <ll|ula>: the router's br-lan addresses, asked once per run
+  local cache="$STATE_DIR/router6"
+  if [[ ! -s "$cache" ]]; then
+    rssh 'ip -6 -o addr show dev br-lan' 2>/dev/null | awk '
+      $4 ~ /^fe80:/ && !ll { split($4, a, "/"); ll = a[1] }
+      $4 !~ /^fe80:/ && !ula { split($4, a, "/"); ula = a[1] }
+      END { print "ll=" ll; print "ula=" ula }' > "$cache"
+  fi
+  sed -n "s/^$1=//p" "$cache"
+}
+
+fqdn_option() { # DHCPv6 Client FQDN (RFC 4704) as hex for udhcpc6 -x 0x27:...
+  # busybox's own "fqdn:" option leaves out the flags byte, so build it by hand:
+  # flags 0, then the name as one DNS label, then the root label.
+  printf '00%02x%s00' "${#1}" "$(printf '%s' "$1" | od -An -tx1 | tr -d ' \n')"
+}
+
+ipv6_setup() { # before the link comes up: IPv6 off, or how the device configures it
+  local ns="$1" mode="$2" conf="net.ipv6.conf.eth0"
+  if [[ -z "$mode" ]]; then
+    ip netns exec "$ns" sysctl -qw "$conf.disable_ipv6=1"
+    return
+  fi
+  local ra=1 autoconf=1 temp=0
+  case "$mode" in
+    ll) ra=0; autoconf=0 ;;
+    temp) temp=2 ;;
+    dhcp|dhcp-noname) autoconf=0 ;;   # the RA still gives the default route
+  esac
+  ip netns exec "$ns" sysctl -qw "$conf.disable_ipv6=0" "$conf.accept_ra=$ra" \
+    "$conf.autoconf=$autoconf" "$conf.use_tempaddr=$temp"
+  if [[ "$mode" == temp ]]; then
+    # Rotate within minutes instead of a day, so recordings see more than one.
+    ip netns exec "$ns" sysctl -qw "$conf.temp_prefered_lft=180" \
+      "$conf.temp_valid_lft=600" "$conf.max_desync_factor=30"
+  fi
+}
+
+ipv6_up() { # after the link is up: wait for link-local, then DHCPv6 if the profile wants it
+  local name="$1" ns="$2" mode="$3" i
+  for i in $(seq 30); do   # DAD takes about a second
+    [[ -z "$(ip -n "$ns" -6 addr show dev eth0 tentative)" ]] && break
+    sleep 0.1
+  done
+  case "$mode" in
+    dhcp|dhcp-noname)
+      local opts=()
+      [[ "$mode" == dhcp ]] && opts=(-x "0x27:$(fqdn_option "$name")")
+      ip netns exec "$ns" busybox udhcpc6 -i eth0 -n -t 5 \
+        "${opts[@]}" -s "$STATE_DIR/udhcpc6.sh" >/dev/null 2>&1 \
+        || log "$name: no DHCPv6 lease"
+      ;;
+    slaac|temp)
+      for i in $(seq 50); do   # until the router's advertisement gave an address
+        [[ -n "$(ip -n "$ns" -6 addr show dev eth0 scope global)" ]] && break
+        sleep 0.1
+      done
+      ;;
+  esac
 }
 
 # ---------------------------------------------------------------------------
@@ -171,10 +291,12 @@ lan_up() {
   ip link set "$veth" master "$BRIDGE" up
   ip -n "$ns" link set lo up
   ip -n "$ns" link set eth0 address "$mac"
+  ipv6_setup "$ns" "$(ipv6_of "$name")"
   ip -n "$ns" link set eth0 up
 
   client="$(dhcp_client)"
   [[ "$addressing" == fixed-ip* ]] && client=fixed
+  [[ "$addressing" == none ]] && client=ipv6-only
   case "$client" in
     udhcpc)
       local opts=()
@@ -204,17 +326,29 @@ lan_up() {
       ip -n "$ns" addr add "$ip/24" dev eth0
       log "$name: no DHCP client on host, using static $ip (ARP only, no lease)"
       ;;
+    ipv6-only) ;;
   esac
+  [[ -n "$(ipv6_of "$name")" ]] && ipv6_up "$name" "$ns" "$(ipv6_of "$name")"
 
   start_keepalive "$name"
-  ip="$(ip -n "$ns" -4 -o addr show dev eth0 | awk '{print $4}' | cut -d/ -f1)"
+  ip="$(ip -n "$ns" -o addr show dev eth0 | awk '$3 == "inet" || $4 !~ /^fe80:/ {print $4}' \
+        | cut -d/ -f1 | paste -sd' ')"
+  [[ -z "$ip" && "$(ipv6_of "$name")" == ll ]] && ip="link-local only"
   log "UP    lan  $name  $mac  ${ip:-no-ip}  ($(field "$rec" 5))"
 }
 
-start_keepalive() { # pings keep the router's neighbour entry fresh, like real traffic
-  local name="$1" interval=5
+start_keepalive() { # pings keep the router's neighbour entries fresh, like real traffic
+  local name="$1" interval=5 pings="" mode
   is_quiet "$name" && interval=600
-  ip netns exec "fd-$name" sh -c "while :; do ping -c1 -W1 $ROUTER >/dev/null 2>&1; sleep $interval; done" \
+  mode="$(ipv6_of "$name")"
+  has_ipv4 "$name" && pings+="ping -c1 -W1 $ROUTER >/dev/null 2>&1; "
+  case "$mode" in
+    "") ;;
+    ll) pings+="ping -6 -c1 -W1 $(router6 ll)%eth0 >/dev/null 2>&1; " ;;
+    # from its ULA, so the router learns that address
+    *) pings+="ping -6 -c1 -W1 $(router6 ula) >/dev/null 2>&1; " ;;
+  esac
+  ip netns exec "fd-$name" sh -c "while :; do ${pings}sleep $interval; done" \
     </dev/null >/dev/null 2>&1 &
   echo $! > "$STATE_DIR/$name.pid"
 }
@@ -249,7 +383,7 @@ lan_wake() {
   local name="$1"
   rm -f "$STATE_DIR/$name.asleep"
   ip -n "fd-$name" link set eth0 up
-  ip -n "fd-$name" route replace default via "$ROUTER" dev eth0 2>/dev/null
+  has_ipv4 "$name" && ip -n "fd-$name" route replace default via "$ROUTER" dev eth0 2>/dev/null
   start_keepalive "$name"
   log "WAKE  lan  $name  $(field "$(record_of "$name")" 3)"
 }
@@ -359,11 +493,11 @@ dev_is_up() {
 }
 
 cmd_list() {
-  printf '%-16s %-6s %-18s %-7s %-20s %s\n' NAME MEDIUM MAC ROLE PROFILE DESCRIPTION
+  printf '%-16s %-6s %-18s %-7s %-34s %s\n' NAME MEDIUM MAC ROLE PROFILE DESCRIPTION
   local r
   for r in "${DEVICES[@]}"; do
     IFS='|' read -r n m mac role profile desc <<< "$r"
-    printf '%-16s %-6s %-18s %-7s %-20s %s\n' "$n" "$m" "$mac" "$role" "$profile" "$desc"
+    printf '%-16s %-6s %-18s %-7s %-34s %s\n' "$n" "$m" "$mac" "$role" "$profile" "$desc"
   done
 }
 
@@ -384,6 +518,9 @@ cmd_status() {
   echo
   echo "== router: DHCP leases =="
   rssh 'cat /tmp/dhcp.leases' | sed 's/^/  /'
+  echo
+  echo "== router: DHCPv6 leases (odhcpd) =="
+  rssh 'ubus call dhcp ipv6leases' | sed 's/^/  /'
   echo
   echo "== router: neighbours on br-lan =="
   rssh 'ip neigh show dev br-lan' | sed 's/^/  /'
@@ -412,25 +549,34 @@ cmd_wait() {
   done
 }
 
-# mac=name pairs of the fakes that are up, per kind:
-#   lan  lan DHCP clients; name is empty for dhcp-noname
-#   fixed  lan fixed-IP devices; name is empty unless named on the router
-#   wifi   Wi-Fi stations
+# mac=value pairs of the fakes that are up, per kind:
+#   lan    lan DHCP clients: mac=name; name is empty for dhcp-noname
+#   fixed  lan fixed-IP devices: mac=name; empty unless named on the router
+#   wifi   Wi-Fi stations: mac=name
+#   ipv6   lan devices with IPv6, dual stack or IPv6 only: mac=mode, where mode
+#          is ll, slaac, temp, dhcp-noname, or dhcp:<name> (the DHCPv6 name)
 cmd_expect() {
-  local kind="$1" r n a name out=()
+  local kind="$1" r n a value out=()
   for r in "${DEVICES[@]}"; do
-    n="$(field "$r" 1)"; name="$n"
+    n="$(field "$r" 1)"; value="$n"
     case "$(field "$r" 2)" in
       wifi) [[ "$kind" == wifi ]] || continue ;;
       lan)
         a="$(addressing_of "$n")"
-        if [[ "$a" == fixed-ip* ]]; then [[ "$kind" == fixed ]] || continue
-        else [[ "$kind" == lan ]] || continue
-        fi
-        [[ "$a" == dhcp-noname || "$a" == fixed-ip ]] && name=""
+        case "$kind" in
+          fixed) [[ "$a" == fixed-ip* ]] || continue ;;
+          lan) [[ "$a" == dhcp* ]] || continue ;;
+          ipv6)
+            value="$(ipv6_of "$n")"
+            [[ -n "$value" ]] || continue
+            [[ "$value" == dhcp ]] && value="dhcp:$n"
+            ;;
+          *) continue ;;
+        esac
+        [[ "$kind" != ipv6 && ( "$a" == dhcp-noname || "$a" == fixed-ip ) ]] && value=""
         ;;
     esac
-    dev_is_up "$n" && out+=("$(field "$r" 3)=$name")
+    dev_is_up "$n" && out+=("$(field "$r" 3)=$value")
   done
   local IFS=,; echo "${out[*]}"
 }
@@ -489,9 +635,9 @@ main() {
   case "$cmd" in
     list) cmd_list; return ;;
     expect)
-      [[ "${1:-}" =~ ^(lan|fixed|wifi)$ ]] || die "usage: expect <lan|fixed|wifi>"
+      [[ "${1:-}" =~ ^(lan|fixed|wifi|ipv6)$ ]] || die "usage: expect <lan|fixed|wifi|ipv6>"
       cmd_expect "$1"; return ;;
-    ""|-h|--help) sed -n '2,24p' "$0"; return ;;
+    ""|-h|--help) sed -n '2,25p' "$0"; return ;;
   esac
 
   need_root

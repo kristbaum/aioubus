@@ -38,8 +38,29 @@ class Expect:
     """Hosts with a fixed address (no lease)."""
     wifi: dict[str, str] = field(default_factory=dict)
     """Stations on the router's own AP."""
+    ipv6: dict[str, str] = field(default_factory=dict)
+    """LAN hosts with IPv6, dual stack or IPv6 only, by how they configure it:
+    ``ll``, ``slaac``, ``temp``, ``dhcp-noname``, or ``dhcp:<name>`` (DHCPv6
+    with that hostname). Hosts in neither ``lan`` nor ``fixed`` are IPv6 only."""
     arp_scan: bool = False
     """``arp-scan`` is installed."""
+
+    def ipv6_mode(self, mac: str) -> tuple[str, str]:
+        """``(mode, DHCPv6 name)`` of a host; the name is empty unless sent."""
+        mode, _, name = self.ipv6.get(mac, "").partition(":")
+        return mode, name
+
+    @property
+    def ipv6_only(self) -> set[str]:
+        return self.ipv6.keys() - self.lan.keys() - self.fixed.keys()
+
+    def names(self, mac: str, name: str) -> set[str]:
+        """Names the router reports for a host whose IPv4 name is ``name``.
+
+        A host that sends no IPv4 name but a DHCPv6 one is named by odhcpd's
+        lease, which reaches the host hints too.
+        """
+        return {name or self.ipv6_mode(mac)[1]}
 
 
 @dataclass
@@ -52,14 +73,11 @@ class Lab:
 type Scenario = Callable[[Lab], Awaitable[None]]
 
 
-def assert_hint_name(hint: HostHint, expected: str) -> None:
-    """Check a host-hint name against an expected name (empty: no name)."""
-    if not expected:
-        assert hint.name is None, hint
-        return
+def assert_hint_name(hint: HostHint, expected: set[str]) -> None:
+    """Check a host-hint name against the expected names (empty: no name)."""
     # Hint names come from reverse DNS, so dnsmasq appends the local domain
     # ("nas.lan"); the lease file has the bare DHCP hostname.
-    assert (hint.name or "").partition(".")[0] == expected, hint
+    assert (hint.name or "").partition(".")[0] in expected, hint
 
 
 def need(condition: object, what: str) -> None:
@@ -127,7 +145,7 @@ async def lan_hosts_visible(lab: Lab) -> None:
     assert expect.keys() <= hints.keys()
     for mac, name in expect.items():
         assert hints[mac].ipv4_addresses, mac
-        assert_hint_name(hints[mac], name)
+        assert_hint_name(hints[mac], lab.expect.names(mac, name))
 
     leases = {lease.mac: lease for lease in await lab.client.get_dnsmasq_leases()}
     assert expect.keys() <= leases.keys()
@@ -144,7 +162,7 @@ async def fixed_ip_hosts_visible(lab: Lab) -> None:
     assert expect.keys() <= hints.keys()
     for mac, name in expect.items():
         assert hints[mac].ipv4_addresses, mac
-        assert_hint_name(hints[mac], name)
+        assert_hint_name(hints[mac], lab.expect.names(mac, name))
 
     leases = {lease.mac for lease in await lab.client.get_dnsmasq_leases()}
     assert not expect.keys() & leases
@@ -192,6 +210,63 @@ async def presence(lab: Lab) -> None:
         # Fixed-IP hosts have no lease: ARP and the neighbour table are all there is.
         for mac in expect.lan.keys() | expect.fixed.keys():
             assert {"arp", "neighbor"} & result.clients[mac].sources, mac
+
+
+def is_link_local(address: str) -> bool:
+    return address.lower().startswith("fe80:")
+
+
+async def ipv6_hosts_known(lab: Lab) -> None:
+    # Every IPv6 host pings the router, from its ULA (SLAAC, privacy or DHCPv6
+    # address) or, without one, from its link-local address. The host hints
+    # list the addresses of the router's neighbour table, link-local included.
+    expect = lab.expect
+    need(expect.ipv6, "IPv6 hosts")
+    hints = await lab.client.get_host_hints()
+    for mac in expect.ipv6:
+        mode, _ = expect.ipv6_mode(mac)
+        assert mac in hints, mac
+        addresses = hints[mac].ipv6_addresses
+        assert addresses, hints[mac]
+        if mode == "ll":
+            assert all(is_link_local(a) for a in addresses), hints[mac]
+        else:
+            assert any(not is_link_local(a) for a in addresses), hints[mac]
+        if mac in expect.ipv6_only:
+            assert not hints[mac].ipv4_addresses, hints[mac]
+    # Dual-stack hosts keep their IPv4 address next to the IPv6 ones.
+    for mac in expect.ipv6.keys() & (expect.lan.keys() | expect.fixed.keys()):
+        assert hints[mac].ipv4_addresses, mac
+
+
+async def dhcpv6_leases(lab: Lab) -> None:
+    # odhcpd's leases carry the MAC from the client's DUID-LL, and the name
+    # from its Client FQDN option. Hosts with SLAAC only have no lease.
+    expect = lab.expect
+    need(expect.ipv6, "IPv6 hosts")
+    leases = await lab.client.get_dhcp_leases()
+    v6 = {lease.mac: lease for lease in leases if lease.family == 6 and lease.mac}
+    v4 = {lease.mac for lease in leases if lease.family == 4}
+    for mac in expect.ipv6:
+        mode, name = expect.ipv6_mode(mac)
+        if mode.startswith("dhcp"):
+            assert mac in v6, mac
+            assert v6[mac].ipv6_addresses or v6[mac].ip_address, v6[mac]
+            assert (v6[mac].hostname or "") == name, v6[mac]
+        else:
+            assert mac not in v6, v6[mac]
+    assert not expect.ipv6_only & v4
+
+
+async def ipv6_only_not_present(lab: Lab) -> None:
+    # Detection on the LAN uses ARP and the IPv4 neighbour table, so an
+    # IPv6-only host on the LAN is not reported; dual-stack hosts are.
+    expect = lab.expect
+    need(expect.ipv6_only and expect.arp_scan, "IPv6-only hosts")
+    result = await lab.client.get_presence()
+    assert not expect.ipv6_only & result.clients.keys()
+    for mac in expect.ipv6.keys() - expect.ipv6_only:
+        assert {"arp", "neighbor"} & result.clients[mac].sources, mac
 
 
 async def arp_scan(lab: Lab) -> None:
@@ -249,10 +324,11 @@ async def restricted_acl_presence(lab: Lab) -> None:
         # DHCP clients carry the name they sent; fixed-IP hosts named on the
         # router get the host hint's reverse-DNS name ("homeserver.lan").
         for mac, name in expect.lan.items():
-            assert result.clients[mac].hostname == (name or None), result.clients[mac]
+            hostname = result.clients[mac].hostname or ""
+            assert hostname.partition(".")[0] in expect.names(mac, name), result.clients[mac]
         for mac, name in expect.fixed.items():
-            hostname = result.clients[mac].hostname
-            assert (hostname or "").partition(".")[0] == name, result.clients[mac]
+            hostname = result.clients[mac].hostname or ""
+            assert hostname.partition(".")[0] in expect.names(mac, name), result.clients[mac]
 
 
 # -- the ACL from Home Assistant's docs before aioubus 0.6 --------------------
@@ -295,6 +371,9 @@ SCENARIOS: dict[str, dict[str, Scenario]] = {
             wifi_and_neighbors,
             presence,
             arp_scan,
+            ipv6_hosts_known,
+            dhcpv6_leases,
+            ipv6_only_not_present,
         )
     },
     "acl": {f.__name__: f for f in (restricted_acl, restricted_acl_presence)},
