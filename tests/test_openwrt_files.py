@@ -55,3 +55,5 @@ def test_readme_shows_package_acl() -> None:
     )
     assert "network" not in group["uci"]  # may hold PPPoE credentials
     assert "wireless" not in group["uci"]  # holds the Wi-Fi keys
+    # returns each interface's configuration, the Wi-Fi keys included
+    assert "getWirelessDevices" not in group["ubus"]["luci-rpc"]

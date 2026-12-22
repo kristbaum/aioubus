@@ -90,8 +90,12 @@ class Probe:
         self._objects = objects
         self.denied_any = False
 
+    def grants(self, obj: str, procedure: str) -> bool:
+        """Whether the ACL grants ``obj.procedure``; a "no" is not a denial."""
+        return self._acl is None or self._acl.allows(obj, procedure)
+
     def allows(self, obj: str, procedure: str) -> bool:
-        if self._acl is None or self._acl.allows(obj, procedure):
+        if self.grants(obj, procedure):
             return True
         self.denied_any = True
         return False
@@ -197,16 +201,22 @@ class Observation:
 
     async def wifi(self) -> tuple[dict[str, str], SourceStatus]:
         """Return the authorized stations (MAC → AP interface) and the ``wifi`` status."""
-        ap_interfaces, _ = await self.probe.attempt(
-            "wireless devices",
-            "luci-rpc",
-            "getWirelessDevices",
-            self.client.list_wifi_ap_interfaces,
-        )
+        ap_interfaces = None
+        # The documented ACL leaves getWirelessDevices out on purpose (it
+        # returns the Wi-Fi keys): the hostapd objects below replace it, so
+        # its absence is no denial worth a re-login.
+        if self.probe.grants("luci-rpc", "getWirelessDevices"):
+            ap_interfaces, _ = await self.probe.attempt(
+                "wireless devices",
+                "luci-rpc",
+                "getWirelessDevices",
+                self.client.list_wifi_ap_interfaces,
+            )
         if ap_interfaces is not None:
             interfaces = ap_interfaces
         else:
-            # No luci-rpc, or not allowed: every hostapd object is a candidate.
+            # No luci-rpc, or not granted: every AP has a hostapd object
+            # (``list`` needs no ACL); wired 802.1X ones drop out later.
             interfaces = (
                 await optional("hostapd objects", self.client.list_hostapd_interfaces()) or ()
             )

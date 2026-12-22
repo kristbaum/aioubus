@@ -6,6 +6,9 @@ runs the same checks without a router: the client sends the same requests,
 and :class:`~lab_recording.Replay` answers each with the recorded body.
 """
 
+import contextlib
+import json
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -53,3 +56,27 @@ def test_recordings_hold_no_secrets() -> None:
     assert "testlab-" not in text  # the lab's passwords
     assert "Ubuntu" not in text  # the host's QEMU machine name, see lab_recording
     assert '"password": "<redacted>"' in text
+
+
+def _json_keys(value: object) -> Iterator[str]:
+    """Every object key in ``value``, inside response bodies too."""
+    if isinstance(value, str) and value.startswith("{"):
+        with contextlib.suppress(ValueError):
+            yield from _json_keys(json.loads(value))
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            yield key
+            yield from _json_keys(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _json_keys(item)
+
+
+def test_acl_account_sees_no_wifi_keys() -> None:
+    # The documented ACL grants nothing that returns wireless configuration
+    # (uci wireless, luci-rpc getWirelessDevices); root's recording has it.
+    def keys(account: str) -> set[str]:
+        return set(_json_keys(json.loads((FIXTURES / LAB / f"{account}.json").read_text())))
+
+    assert "key" in keys("root")
+    assert "key" not in keys("acl")

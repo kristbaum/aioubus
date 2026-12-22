@@ -12,9 +12,11 @@ This project follows [Semantic Versioning](https://semver.org/).
   now grants only the new wrapper `/usr/libexec/aioubus-arp-scan`, which
   runs arp-scan with nothing but the arguments `arp_scan()` sends. Run the
   setup block again to update a router.
-- **Security, router setup:** the ACL no longer grants `uci get wireless`,
-  which returned the Wi-Fi keys; aioubus never read it.
-  `luci-rpc getWirelessDevices` still includes them (README, ACL section).
+- **Security, router setup:** the ACL no longer grants `uci get wireless`
+  or `luci-rpc getWirelessDevices`, which both returned the Wi-Fi keys.
+  `get_presence()` finds the AP interfaces through the `hostapd.*` objects
+  in ubus `list` when `getWirelessDevices` is not granted, and no longer
+  counts that as a denial (which cost a re-login every 10 minutes).
 - `arp_scan()`, `get_presence()` and `check_capabilities()` run the wrapper
   and fall back to `/usr/bin/arp-scan` if it is missing or not granted
   (root's LuCI ACL, routers set up with 0.6.0). The command that ran is kept

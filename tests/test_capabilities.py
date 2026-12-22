@@ -1,6 +1,7 @@
 """ACL-aware skipping, Presence.status and check_capabilities()."""
 
 import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -30,6 +31,9 @@ OLD_DOCS_ACLS = {
     },
     "file": {"/tmp/dhcp.leases": ["read"]},
 }
+
+
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def login_with_acls(acls: dict[str, Any]) -> str:
@@ -176,6 +180,32 @@ async def test_presence_status_wifi_denied(client: UbusClient, router: Router) -
     assert result_.status.sources[PresenceSource.WIFI].reason is CapabilityReason.ACL_DENIED
     assert not result_.wifi_available
     assert not {k for k in called(router) if k[0] in {"iwinfo", "hostapd.phy0-ap0"}}
+
+
+async def test_presence_with_the_documented_acl(
+    client: UbusClient, ubus: FakeUbus, router: Router
+) -> None:
+    # openwrt/setup.sh's ACL leaves out getWirelessDevices (it returns the
+    # Wi-Fi keys): the AP interfaces come from the hostapd objects instead.
+    acl = json.loads((ROOT / "openwrt/rpcd-acl-aioubus/files/aioubus.json").read_text())
+    granted = acl["aioubus"]["read"]
+    # rpcd reports the uci scope as {config: [permissions]}.
+    granted["uci"] = {config: ["read"] for config in granted["uci"]}
+    router.replies["session", "login"] = login_with_acls(granted)
+
+    result_ = await client.get_presence()
+
+    assert ("luci-rpc", "getWirelessDevices") not in called(router)
+    assert ("iwinfo", "assoclist", "phy0-ap0") in called(router)
+    assert result_.wifi_available
+    assert WIFI_MAC in result_.clients
+    status = result_.status
+    assert all(s.reason is CapabilityReason.OK for s in status.sources.values()), status
+    # Nothing counted as denied: no periodic re-login to refresh the ACL.
+    client._login_at -= 601
+    await client.get_presence()
+    logins = [r for r in ubus.requests if r.get("params", [None])[1:3] == ["session", "login"]]
+    assert len(logins) == 1
 
 
 async def test_presence_status_malformed_wifi(client: UbusClient, router: Router) -> None:

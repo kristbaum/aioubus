@@ -14,7 +14,7 @@ cat > /usr/share/rpcd/acl.d/aioubus.json <<'ACL'
 		"description": "Read-only access for aioubus / Home Assistant",
 		"read": {
 			"ubus": {
-				"luci-rpc": [ "getHostHints", "getDHCPLeases", "getWirelessDevices", "getNetworkDevices", "getBoardJSON" ],
+				"luci-rpc": [ "getHostHints", "getDHCPLeases", "getNetworkDevices", "getBoardJSON" ],
 				"iwinfo": [ "assoclist" ],
 				"hostapd.*": [ "get_clients" ],
 				"dhcp": [ "ipv4leases" ],

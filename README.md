@@ -213,7 +213,8 @@ Asks the router, during this one call, which clients it can see. A client is
 
 - it is associated and `authorized` on one of the router's own AP interfaces
   (`iwinfo assoclist`; `hostapd get_clients` where iwinfo is denied or
-  missing),
+  missing). The AP interfaces come from `luci-rpc getWirelessDevices` if
+  the ACL grants it, otherwise from the `hostapd.*` objects in ubus `list`,
 - it replied to this call's ARP scan (`arp-scan`), or
 - the kernel's neighbour table has it as `REACHABLE` on a LAN device.
 
@@ -444,7 +445,8 @@ station is returned; filtering on `authorized` is up to you.
 `luci-rpc getWirelessDevices` (radios with their interfaces and iwinfo) and
 `luci-rpc getNetworkDevices` (kernel network devices). Require
 `rpcd-mod-luci`. On a device without Wi-Fi, `get_wireless_devices()` raises
-`UbusNotFoundError`.
+`UbusNotFoundError`. `getWirelessDevices` returns each interface's
+configuration, the Wi-Fi key included, so the minimal ACL does not grant it.
 
 ```python
 for name, radio in (await client.get_wireless_devices()).items():
@@ -638,7 +640,7 @@ cat > /usr/share/rpcd/acl.d/aioubus.json <<'ACL'
 		"description": "Read-only access for aioubus / Home Assistant",
 		"read": {
 			"ubus": {
-				"luci-rpc": [ "getHostHints", "getDHCPLeases", "getWirelessDevices", "getNetworkDevices", "getBoardJSON" ],
+				"luci-rpc": [ "getHostHints", "getDHCPLeases", "getNetworkDevices", "getBoardJSON" ],
 				"iwinfo": [ "assoclist" ],
 				"hostapd.*": [ "get_clients" ],
 				"dhcp": [ "ipv4leases" ],
@@ -753,7 +755,8 @@ What the block does:
 The block is idempotent and never touches root. **If you ran it from
 aioubus 0.6.0, run it again**: that version's ACL let the account run
 `/usr/bin/arp-scan` with any arguments, and so overwrite files as root; it
-also granted `uci get wireless`, which returns the Wi-Fi keys. The package
+also granted `uci get wireless` and `luci-rpc getWirelessDevices`, which
+both return the Wi-Fi keys. The package
 [`openwrt/rpcd-acl-aioubus`](openwrt/README.md) does the same with
 `apk add`, but it is not in an OpenWrt feed yet.
 
@@ -765,7 +768,7 @@ The ACL on its own, as installed by the block:
 		"description": "Read-only access for aioubus / Home Assistant",
 		"read": {
 			"ubus": {
-				"luci-rpc": [ "getHostHints", "getDHCPLeases", "getWirelessDevices", "getNetworkDevices", "getBoardJSON" ],
+				"luci-rpc": [ "getHostHints", "getDHCPLeases", "getNetworkDevices", "getBoardJSON" ],
 				"iwinfo": [ "assoclist" ],
 				"hostapd.*": [ "get_clients" ],
 				"dhcp": [ "ipv4leases" ],
@@ -800,11 +803,10 @@ How the ACL works:
   in LuCI's own ACL. `SessionInfo.acls` returns the patterns as granted.
 - ubus `list` shows every object and method, including ones the ACL does
   not allow. It tells you what is installed, not what you may call.
-- `uci` `wireless` is deliberately missing: that config holds the Wi-Fi
-  keys, and aioubus does not read it. `luci-rpc getWirelessDevices`, which
-  `get_presence()` needs to find the AP interfaces, still returns each
-  interface's configuration, keys included: treat the account's password
-  like the Wi-Fi password.
+- `uci` `wireless` and `luci-rpc getWirelessDevices` are deliberately
+  missing: both return the Wi-Fi keys. `get_presence()` finds the AP
+  interfaces through the `hostapd.*` objects in ubus `list` instead, and
+  skips `getWirelessDevices` without counting it as denied.
 - `uci` `network` is deliberately missing: that config can contain PPPoE
   credentials. Without it, `list_lan_interfaces()` takes the WAN device from
   `board.json`; add `network` if your WAN is not described there (e.g. a
