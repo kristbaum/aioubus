@@ -1,7 +1,7 @@
 # Copy-paste setup for a read-only "hass" login on OpenWrt 25.12 (ash/busybox).
 # Paste into an SSH session as root, then run `passwd hass` on its own.
 # Idempotent; extends a login from the old Home Assistant docs instead of
-# adding a second one. Does not touch root. Tested in real_test/ on 25.12.7.
+# adding a second one. Does not touch root.
 apk update && apk add rpcd-mod-file rpcd-mod-iwinfo rpcd-mod-luci uhttpd-mod-ubus arp-scan
 grep -q '^hass:' /etc/passwd || {
   echo 'hass:x:10001:10001:hass:/var/run/hass:/bin/false' >> /etc/passwd
