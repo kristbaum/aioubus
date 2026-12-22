@@ -10,8 +10,8 @@ import logging
 import re
 import ssl
 import time
-from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
-from types import MappingProxyType, TracebackType
+from collections.abc import Iterable, Mapping, Sequence
+from types import TracebackType
 from typing import Any, Literal, Self
 
 import aiohttp
@@ -19,10 +19,13 @@ from yarl import URL
 
 from . import _presence
 from ._acl import SessionAcl
+from ._observe import Observation, Probe, optional
 from ._parse import JsonObject, as_list, as_object
 from .const import (
     DEFAULT_PATH,
     DEFAULT_TIMEOUT,
+    DNSMASQ_LEASEFILE,
+    HOSTAPD_PREFIX,
     NULL_SESSION_ID,
     JsonRpcError,
     UbusStatus,
@@ -46,7 +49,6 @@ from .exceptions import (
 from .models import (
     BoardJson,
     Capabilities,
-    CapabilityReason,
     DhcpLease,
     DnsmasqLease,
     ExecResult,
@@ -57,10 +59,8 @@ from .models import (
     NetworkDevice,
     OdhcpdLease,
     Presence,
-    PresenceInput,
     PresenceSource,
     SessionInfo,
-    SourceStatus,
     SystemBoard,
     UciSection,
     UciValue,
@@ -87,8 +87,9 @@ _SESSION_REJECTED = frozenset({JsonRpcError.ACCESS_DENIED, JsonRpcError.SESSION_
 # Renew proactively this many seconds before the session would expire.
 _EXPIRY_MARGIN = 5.0
 
-_HOSTAPD_PREFIX = "hostapd."
-_DNSMASQ_DEFAULT_LEASEFILE = "/tmp/dhcp.leases"  # noqa: S108 - device path
+# get_presence() re-logins at most this often to pick up a changed ACL while
+# it is skipping calls the current session's ACL denies.
+_ACL_REFRESH = 600.0
 
 ARP_SCAN_COMMAND = "/usr/bin/arp-scan"
 IP_COMMAND = "/sbin/ip"
@@ -101,104 +102,6 @@ _STDERR_EXCERPT = 200
 # Linux interface names: at most 15 bytes, no '/' or whitespace. A leading
 # '-' would be parsed as an option, so it is rejected too.
 _IFNAME_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.:@-]{0,14}")
-
-# Errors get_presence() never swallows: the router could not be asked at all.
-_FATAL_ERRORS = (UbusAuthenticationError, UbusConnectionError)
-
-
-async def _optional[T](what: str, awaitable: Awaitable[T]) -> T | None:
-    """Await an optional data source; ``None`` if the router cannot supply it."""
-    try:
-        return await awaitable
-    except _FATAL_ERRORS:
-        raise
-    except UbusResponseError as err:
-        _LOGGER.warning("ignoring malformed %s: %s", what, err)
-    except UbusError as err:
-        _LOGGER.debug("%s unavailable: %s", what, err)
-    return None
-
-
-_OK = SourceStatus(CapabilityReason.OK)
-# get_presence() re-logins at most this often to pick up a changed ACL while
-# it is skipping calls the current session's ACL denies.
-_ACL_REFRESH = 600.0
-# arp-scan itself ran: the source works even if there was nothing to scan.
-_ARP_SCAN_WORKS = frozenset(
-    {CapabilityReason.OK, CapabilityReason.NO_TARGETS, CapabilityReason.MISSING_DEPENDENCY}
-)
-# OpenWrt package behind a ubus object, for CapabilityReason.NOT_INSTALLED.
-_PACKAGES = {
-    "luci-rpc": "rpcd-mod-luci",
-    "iwinfo": "rpcd-mod-iwinfo",
-    "file": "rpcd-mod-file",
-    "dhcp": "odhcpd",
-}
-
-
-def _status_for(err: UbusError, obj: str) -> SourceStatus:
-    """Classify why an optional call failed."""
-    if isinstance(err, UbusArpScanUnavailableError):
-        return SourceStatus(CapabilityReason.NOT_INSTALLED, package="arp-scan")
-    if isinstance(err, UbusPermissionError):
-        return SourceStatus(CapabilityReason.ACL_DENIED)
-    if isinstance(err, UbusNotFoundError):
-        return SourceStatus(CapabilityReason.NOT_INSTALLED, package=_PACKAGES.get(obj))
-    return SourceStatus(CapabilityReason.ERROR)
-
-
-class _Probe:
-    """One get_presence()/check_capabilities() run: ACL checks and outcomes."""
-
-    def __init__(self, acl: SessionAcl | None, objects: frozenset[str] | None = None) -> None:
-        self._acl = acl
-        self._objects = objects
-        self.denied_any = False
-
-    def allows(self, obj: str, procedure: str) -> bool:
-        if self._acl is None or self._acl.allows(obj, procedure):
-            return True
-        self.denied_any = True
-        return False
-
-    def denied(self, obj: str) -> SourceStatus:
-        """Status for a call the ACL denies; ``not_installed`` if ``list`` lacks the object."""
-        if self._objects is not None and obj not in self._objects:
-            return SourceStatus(CapabilityReason.NOT_INSTALLED, package=_PACKAGES.get(obj))
-        return SourceStatus(CapabilityReason.ACL_DENIED)
-
-    async def attempt[T](
-        self, what: str, obj: str, procedure: str, fetch: Callable[[], Awaitable[T]]
-    ) -> tuple[T | None, SourceStatus]:
-        """Fetch an optional source; skip it if the ACL denies ``obj.procedure``."""
-        if not self.allows(obj, procedure):
-            _LOGGER.debug("%s skipped: %s.%s is not in the session's ACL", what, obj, procedure)
-            return None, self.denied(obj)
-        try:
-            return await fetch(), _OK
-        except _FATAL_ERRORS:
-            raise
-        except UbusResponseError as err:
-            _LOGGER.warning("ignoring malformed %s: %s", what, err)
-            return None, SourceStatus(CapabilityReason.ERROR)
-        except UbusError as err:
-            _LOGGER.debug("%s unavailable: %s", what, err)
-            return None, _status_for(err, obj)
-
-
-_NOT_REQUESTED = SourceStatus(CapabilityReason.NOT_APPLICABLE)
-
-
-async def _skipped() -> tuple[None, SourceStatus]:
-    return None, _NOT_REQUESTED
-
-
-async def _no_wifi() -> tuple[dict[str, str], SourceStatus]:
-    return {}, _NOT_REQUESTED
-
-
-async def _no_wan() -> tuple[frozenset[str], SourceStatus]:
-    return frozenset(), _NOT_REQUESTED
 
 
 def _stderr_excerpt(stderr: str) -> str:
@@ -603,9 +506,9 @@ class UbusClient:
         names = await self.list_object_names()
         return tuple(
             sorted(
-                name.removeprefix(_HOSTAPD_PREFIX)
+                name.removeprefix(HOSTAPD_PREFIX)
                 for name in names
-                if name.startswith(_HOSTAPD_PREFIX)
+                if name.startswith(HOSTAPD_PREFIX)
             )
         )
 
@@ -614,8 +517,8 @@ class UbusClient:
 
         ``interface`` may be given with or without the ``hostapd.`` prefix.
         """
-        interface = interface.removeprefix(_HOSTAPD_PREFIX)
-        payload = await self.call(f"{_HOSTAPD_PREFIX}{interface}", "get_clients")
+        interface = interface.removeprefix(HOSTAPD_PREFIX)
+        payload = await self.call(f"{HOSTAPD_PREFIX}{interface}", "get_clients")
         return HostapdClients.from_json(interface, payload)
 
     async def uci_get_config(
@@ -673,7 +576,7 @@ class UbusClient:
             except UbusPermissionError:
                 sections = {}
             leasefile = next(iter(sections.values())).options.get("leasefile") if sections else None
-            path = leasefile if isinstance(leasefile, str) else _DNSMASQ_DEFAULT_LEASEFILE
+            path = leasefile if isinstance(leasefile, str) else DNSMASQ_LEASEFILE
         return parse_dnsmasq_leases(await self.file_read(path))
 
     async def get_odhcpd_ipv4_leases(self) -> tuple[OdhcpdLease, ...]:
@@ -789,31 +692,6 @@ class UbusClient:
                 replies.setdefault(mac, ip)
         return replies
 
-    async def _wan_observation(self, probe: _Probe) -> tuple[frozenset[str], SourceStatus]:
-        wan = set(_presence.DEFAULT_WAN_INTERFACES)
-        zones, _ = await probe.attempt(
-            "firewall zones",
-            "uci",
-            "get",
-            lambda: self.uci_get_config("firewall", section_type="zone"),
-        )
-        if zones:
-            wan |= _presence.wan_interfaces_from_zones(zones)
-        interfaces, _ = await probe.attempt(
-            "network interfaces",
-            "uci",
-            "get",
-            lambda: self.uci_get_config("network", section_type="interface"),
-        )
-        if interfaces is not None:
-            return _presence.wan_devices_from_uci(interfaces, wan), _OK
-        board, status = await probe.attempt(
-            "board.json", "luci-rpc", "getBoardJSON", self.get_board_json
-        )
-        if board is not None:
-            return _presence.wan_devices_from_board(board), _OK
-        return frozenset(), status
-
     async def list_lan_interfaces(self) -> tuple[LanInterface, ...]:
         """Router devices on the LAN side: up, with an IPv4 subnet, not WAN.
 
@@ -823,126 +701,8 @@ class UbusClient:
         Requires ``rpcd-mod-luci`` (``getNetworkDevices``).
         """
         devices = await self.get_network_devices()
-        wan_devices, _ = await self._wan_observation(_Probe(self._acl))
+        wan_devices, _ = await Observation(self, Probe(self._acl)).wan()
         return _presence.lan_interfaces(devices, wan_devices)
-
-    async def _stations(
-        self, probe: _Probe, interface: str
-    ) -> tuple[frozenset[str] | None, SourceStatus | None]:
-        """MACs authorized on ``interface``: ``iwinfo``, else ``hostapd``.
-
-        ``(None, None)`` for a hostapd object that is not Wi-Fi (wired 802.1X).
-        """
-        stations, iwinfo_status = await probe.attempt(
-            f"iwinfo assoclist {interface}",
-            "iwinfo",
-            "assoclist",
-            lambda: self.get_iwinfo_assoclist(interface),
-        )
-        if stations is not None:
-            return frozenset(s.mac for s in stations if s.authorized), None
-        result, _ = await probe.attempt(
-            f"hostapd {interface}",
-            f"{_HOSTAPD_PREFIX}{interface}",
-            "get_clients",
-            lambda: self.get_hostapd_clients(interface),
-        )
-        if result is None:
-            # iwinfo is what the documented ACL grants, so its reason is the
-            # one to act on (install rpcd-mod-iwinfo, or extend the ACL).
-            return None, iwinfo_status
-        if result.frequency is None:
-            return None, None
-        return frozenset(mac for mac, c in result.clients.items() if c.authorized), None
-
-    async def _wifi_observation(self, probe: _Probe) -> tuple[dict[str, str], SourceStatus]:
-        """Return the authorized stations (MAC → AP interface) and the ``wifi`` status."""
-        ap_interfaces, _ = await probe.attempt(
-            "wireless devices", "luci-rpc", "getWirelessDevices", self.list_wifi_ap_interfaces
-        )
-        if ap_interfaces is not None:
-            interfaces = ap_interfaces
-        else:
-            # No luci-rpc, or not allowed: every hostapd object is a candidate.
-            interfaces = await _optional("hostapd objects", self.list_hostapd_interfaces()) or ()
-        results = await asyncio.gather(*(self._stations(probe, i) for i in interfaces))
-        wifi: dict[str, str] = {}
-        readable = False
-        failures: list[SourceStatus] = []
-        for interface, (macs, status) in zip(interfaces, results, strict=True):
-            if macs is None:
-                if status is not None:
-                    failures.append(status)
-                continue
-            readable = True
-            for mac in macs:
-                wifi.setdefault(mac, interface)
-        if readable:
-            return wifi, _OK
-        if not failures:
-            # No AP interface, or only wired 802.1X authenticators.
-            return wifi, SourceStatus(CapabilityReason.NOT_APPLICABLE)
-        denied = [s for s in failures if s.reason is CapabilityReason.ACL_DENIED]
-        return wifi, (denied or failures)[0]
-
-    async def _arp_observation(
-        self,
-        probe: _Probe,
-        targets: Mapping[str, tuple[str, ...]],
-        *,
-        scan: bool,
-        devices_known: bool,
-        target_gaps: frozenset[PresenceInput],
-    ) -> tuple[dict[str, dict[str, str]], SourceStatus]:
-        if not probe.allows("file", "exec"):
-            return {}, probe.denied("file")
-        try:
-            arp = await self._scan(targets if scan else {})
-        except _FATAL_ERRORS:
-            raise
-        except UbusError as err:
-            _LOGGER.debug("arp-scan unavailable: %s", err)
-            return {}, _status_for(err, "file")
-        if not devices_known:
-            missing = frozenset({PresenceInput.NETWORK_DEVICES})
-            return arp, SourceStatus(CapabilityReason.MISSING_DEPENDENCY, missing=missing)
-        if not targets:
-            return arp, SourceStatus(CapabilityReason.NO_TARGETS, missing=target_gaps)
-        return arp, _OK
-
-    async def _scan(self, targets: Mapping[str, tuple[str, ...]]) -> dict[str, dict[str, str]]:
-        """ARP-scan each LAN device; ``{}`` per device on failure.
-
-        Raises :class:`UbusArpScanUnavailableError`/:class:`UbusPermissionError`
-        if arp-scan cannot run at all.
-        """
-        replies: dict[str, dict[str, str]] = {}
-        if not targets:
-            # Nothing to probe: still find out whether arp-scan is usable.
-            await self._exec_arp_scan(["--version"])
-            return replies
-        for device, ips in targets.items():
-            try:
-                replies[device] = await self.arp_scan(device, ips)
-            except (*_FATAL_ERRORS, UbusArpScanUnavailableError, UbusPermissionError):
-                raise
-            except UbusError as err:
-                _LOGGER.debug("arp-scan on %s failed: %s", device, err)
-        return replies
-
-    async def _lease_file_names(self, probe: _Probe) -> dict[str, str]:
-        """Names from the lease file or odhcpd, for ACLs without ``luci-rpc``."""
-        leases: list[DnsmasqLease | OdhcpdLease] = []
-        if probe.allows("file", "read"):
-            # Without `uci get`, read dnsmasq's default lease file directly.
-            path = None if probe.allows("uci", "get") else _DNSMASQ_DEFAULT_LEASEFILE
-            leases.extend(await _optional("dnsmasq leases", self.get_dnsmasq_leases(path)) or ())
-        if not leases:
-            odhcpd, _ = await probe.attempt(
-                "odhcpd leases", "dhcp", "ipv4leases", self.get_odhcpd_ipv4_leases
-            )
-            leases.extend(odhcpd or ())
-        return _presence.hostnames({}, leases)
 
     async def _observe(
         self,
@@ -956,106 +716,11 @@ class UbusClient:
             # Calls the ACL denies are skipped, so nothing else would ever
             # re-login; do it now and then to pick up a changed ACL.
             await self.renew_session()
-        probe = _Probe(self._acl, objects)
-        want_wifi = PresenceSource.WIFI in sources
-        want_lan = bool(sources & {PresenceSource.ARP, PresenceSource.NEIGHBOR})
-        try:
-            async with asyncio.TaskGroup() as tg:
-                wifi_t = tg.create_task(self._wifi_observation(probe) if want_wifi else _no_wifi())
-                devices_t = tg.create_task(
-                    probe.attempt(
-                        "network devices", "luci-rpc", "getNetworkDevices", self.get_network_devices
-                    )
-                    if want_lan
-                    else _skipped()
-                )
-                wan_t = tg.create_task(self._wan_observation(probe) if want_lan else _no_wan())
-                hints_t = tg.create_task(
-                    probe.attempt("host hints", "luci-rpc", "getHostHints", self.get_host_hints)
-                )
-                leases_t = tg.create_task(
-                    probe.attempt(
-                        "DHCP leases", "luci-rpc", "getDHCPLeases", lambda: self.get_dhcp_leases(4)
-                    )
-                )
-                neigh_t = tg.create_task(
-                    probe.attempt("neighbour table", "file", "exec", self.get_ipv4_neighbors)
-                    if want_lan
-                    else _skipped()
-                )
-        except ExceptionGroup as group:
-            raise group.exceptions[0] from None
-
-        hints, hints_status = hints_t.result()
-        leases, leases_status = leases_t.result()
-        if hints is None and leases is None:
-            names = await self._lease_file_names(probe)
-        else:
-            names = _presence.hostnames(hints or {}, leases or ())
-        hints = hints or {}
-        leases = leases or ()
-        devices, devices_status = devices_t.result()
-        wan_devices, wan_status = wan_t.result()
-        neighbors, neigh_status = neigh_t.result()
-        neighbors = neighbors or ()
-        wifi, wifi_status = wifi_t.result()
-
-        lan = _presence.lan_interfaces(devices or {}, wan_devices)
-        own_ips, own_macs = _presence.own_addresses(devices or {})
-        statuses: dict[PresenceSource, SourceStatus] = {}
-        inputs: dict[PresenceInput, SourceStatus] = {
-            PresenceInput.HOST_HINTS: hints_status,
-            PresenceInput.DHCP_LEASES: leases_status,
-        }
-        if want_lan:
-            inputs[PresenceInput.NETWORK_DEVICES] = devices_status
-            inputs[PresenceInput.WAN_CONFIG] = wan_status
-        if want_wifi:
-            statuses[PresenceSource.WIFI] = wifi_status
-
-        arp: dict[str, dict[str, str]] = {}
-        if PresenceSource.ARP in sources:
-            targets = _presence.scan_targets(
-                lan,
-                _presence.ip_to_macs(hints, leases, neighbors),
-                own_ips,
-                own_macs | frozenset(wifi),
-            )
-            arp, statuses[PresenceSource.ARP] = await self._arp_observation(
-                probe,
-                targets,
-                scan=scan,
-                devices_known=devices is not None,
-                target_gaps=frozenset(k for k, st in inputs.items() if not st.usable)
-                & {PresenceInput.HOST_HINTS, PresenceInput.DHCP_LEASES},
-            )
-        if PresenceSource.NEIGHBOR in sources:
-            if neigh_status.usable and devices is None:
-                neigh_status = SourceStatus(
-                    CapabilityReason.MISSING_DEPENDENCY,
-                    missing=frozenset({PresenceInput.NETWORK_DEVICES}),
-                )
-            statuses[PresenceSource.NEIGHBOR] = neigh_status
-
-        if probe.denied_any:
+        run = Observation(self, Probe(self._acl, objects))
+        presence = await run.presence(sources, scan=scan)
+        if run.probe.denied_any:
             self._acl_denied_seen = True
-        arp_status = statuses.get(PresenceSource.ARP)
-        return Presence(
-            clients=_presence.combine(
-                wifi=wifi,
-                arp=arp,
-                neighbors=neighbors if PresenceSource.NEIGHBOR in sources else (),
-                lan_devices=frozenset(iface.device for iface in lan),
-                own_macs=own_macs,
-                ips=_presence.known_ips(hints, leases, neighbors),
-                names=names,
-            ),
-            wifi_available=wifi_status.reason is CapabilityReason.OK,
-            arp_scan_available=arp_status is not None and arp_status.reason in _ARP_SCAN_WORKS,
-            status=Capabilities(
-                sources=MappingProxyType(statuses), inputs=MappingProxyType(inputs)
-            ),
-        )
+        return presence
 
     async def get_presence(
         self, *, sources: Iterable[PresenceSource | str] = tuple(PresenceSource)
@@ -1102,7 +767,7 @@ class UbusClient:
         :attr:`CapabilityReason.NOT_INSTALLED` rather than ``acl_denied``.
         """
         await self.login()
-        names = await _optional("object list", self.list_object_names())
+        names = await optional("object list", self.list_object_names())
         presence = await self._observe(
             frozenset(PresenceSource),
             scan=False,

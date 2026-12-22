@@ -19,13 +19,16 @@ from collections import deque
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import pytest
 import trustme
 from aiohttp import web
 
 from aioubus import UbusClient
+
+if TYPE_CHECKING:
+    from router_fake import Router
 
 FIXTURES = Path(__file__).parent / "fixtures"
 LATEST = "openwrt-25.12.5"
@@ -181,3 +184,12 @@ async def client(ubus: FakeUbus) -> AsyncIterator[UbusClient]:
         timeout=5,
     ) as c:
         yield c
+
+
+@pytest.fixture
+def router(ubus: FakeUbus) -> Router:
+    from router_fake import Router  # noqa: PLC0415 - router_fake imports conftest
+
+    router = Router()
+    ubus.route = router
+    return router

@@ -9,6 +9,11 @@ NULL_SESSION_ID: Final = "00000000000000000000000000000000"
 DEFAULT_PATH: Final = "/ubus"
 DEFAULT_TIMEOUT: Final = 10.0
 
+#: Prefix of hostapd's ubus objects (``hostapd.<interface>``).
+HOSTAPD_PREFIX: Final = "hostapd."
+#: dnsmasq's lease file when ``dhcp.@dnsmasq[0].leasefile`` is unset.
+DNSMASQ_LEASEFILE: Final = "/tmp/dhcp.leases"  # noqa: S108 - device path
+
 #: rpcd's default session timeout in seconds (``RPC_DEFAULT_SESSION_TIMEOUT``).
 DEFAULT_SESSION_TIMEOUT: Final = 300
 
