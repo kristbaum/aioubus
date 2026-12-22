@@ -2,7 +2,7 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.6.1 — 2026-12-22
 
 - **Security, router setup:** the ACL from 0.6.0's
   [`openwrt/setup.sh`](openwrt/setup.sh) let the `hass` account run

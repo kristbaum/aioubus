@@ -65,7 +65,7 @@ from .models import (
     parse_odhcpd_leases,
 )
 
-__version__ = "0.6.0"
+__version__ = "0.6.1"
 
 __all__ = [
     "DEFAULT_PATH",
