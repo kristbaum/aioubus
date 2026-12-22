@@ -177,6 +177,21 @@ async def test_get_dnsmasq_leases_resolves_leasefile_from_uci(
     assert by_mac["02:42:c0:a8:4d:12"].hostname is None  # "*"
 
 
+async def test_get_dnsmasq_leases_uci_denied_uses_default(
+    client: UbusClient, ubus: FakeUbus
+) -> None:
+    # The ACL from older Home Assistant docs grants the lease file but not `uci dhcp`.
+    ubus.respond(result(6))
+    ubus.respond(body("file_read_leases"))
+
+    leases = await client.get_dnsmasq_leases()
+
+    assert last_params(ubus)[3] == {"path": "/tmp/dhcp.leases"}
+    assert len(leases) == 3
+    assert ubus.requests[0]["params"][1:3] == ["session", "login"]
+    assert len(ubus.requests) == 3  # no re-login: status 6 is not a session rejection
+
+
 async def test_get_dnsmasq_leases_explicit_path(client: UbusClient, ubus: FakeUbus) -> None:
     ubus.respond(body("file_read_leases"))
 

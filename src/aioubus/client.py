@@ -569,10 +569,15 @@ class UbusClient:
 
         Without ``path``, the ``leasefile`` option of the first ``dnsmasq``
         section in ``/etc/config/dhcp`` is used, falling back to dnsmasq's
-        OpenWrt default ``/tmp/dhcp.leases``.
+        OpenWrt default ``/tmp/dhcp.leases``. That default is also used if the
+        ACL does not grant ``uci`` read access to ``dhcp``, as with the ACL
+        from older Home Assistant docs.
         """
         if path is None:
-            sections = await self.uci_get_config("dhcp", section_type="dnsmasq")
+            try:
+                sections = await self.uci_get_config("dhcp", section_type="dnsmasq")
+            except UbusPermissionError:
+                sections = {}
             leasefile = next(iter(sections.values())).options.get("leasefile") if sections else None
             path = leasefile if isinstance(leasefile, str) else _DNSMASQ_DEFAULT_LEASEFILE
         return parse_dnsmasq_leases(await self.file_read(path))

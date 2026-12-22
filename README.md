@@ -398,8 +398,10 @@ data = await client.file_read_bytes("/etc/board.json")  # base64 transfer
 
 Reads and parses dnsmasq's lease file. Without `path`, it uses the
 `leasefile` option of the first `dnsmasq` section in `/etc/config/dhcp`
-(falling back to `/tmp/dhcp.leases`). `parse_dnsmasq_leases(text)` is
-available separately.
+(falling back to `/tmp/dhcp.leases`). If the ACL does not grant `uci` read
+access to `dhcp`, as with the ACL from older Home Assistant docs, it reads
+`/tmp/dhcp.leases` directly. `parse_dnsmasq_leases(text)` is available
+separately.
 
 The other parsers are exported too, for tests that feed captured payloads:
 `parse_host_hints`, `parse_dhcp_leases`, `parse_odhcpd_leases`,
