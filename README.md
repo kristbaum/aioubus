@@ -54,6 +54,19 @@ from aioubus import UbusClient
 client = UbusClient("192.168.1.1", "root", "password")
 ```
 
+## Supported OpenWrt versions
+
+aioubus follows OpenWrt's
+[security support policy](https://forum.openwrt.org/t/openwrt-changes-to-the-security-support-policy/256452)
+(2026-12-19): one stable series at a time, supported until the next major
+release is published. Supported today: **OpenWrt 25.12** and `main`.
+Development and the QEMU lab use 25.12.7.
+
+24.10 is end of life (September 2026) and no longer supported. Its captured
+bodies stay in `tests/fixtures/openwrt-24.10.8*` as parser regression tests,
+and the code does not reject older releases, but nothing is verified there
+any more.
+
 ## What the device needs
 
 | Feature | ubus object | OpenWrt package | Installed by default with LuCI |
@@ -507,10 +520,82 @@ root, such as the one below added to root's groups.
 
 ### Minimal ACL for a non-root account
 
-Home Assistant does not need root. This was tested on OpenWrt 25.12.5 and
-24.10.8; the `iwinfo`, `file exec` and `firewall` entries were added for
-`get_presence()` in 0.5.0 and have not been tested with a restricted account
-yet. Create `/usr/share/rpcd/acl.d/aioubus.json`:
+Home Assistant does not need root. [`openwrt/setup.sh`](openwrt/setup.sh)
+creates a read-only login `hass` on OpenWrt 25.12. Paste it into an SSH
+session on the router as root:
+
+```sh
+# Copy-paste setup for a read-only "hass" login on OpenWrt 25.12 (ash/busybox).
+# Paste into an SSH session as root, then run `passwd hass` on its own.
+# Idempotent; extends a login from the old Home Assistant docs instead of
+# adding a second one. Does not touch root. Tested in real_test/ on 25.12.7.
+apk update && apk add rpcd-mod-file rpcd-mod-iwinfo rpcd-mod-luci uhttpd-mod-ubus arp-scan
+grep -q '^hass:' /etc/passwd || {
+  echo 'hass:x:10001:10001:hass:/var/run/hass:/bin/false' >> /etc/passwd
+  echo 'hass:x:0:0:99999:7:::' >> /etc/shadow
+  echo 'hass:x:10001:' >> /etc/group
+}
+cat > /usr/share/rpcd/acl.d/aioubus.json <<'ACL'
+{
+	"aioubus": {
+		"description": "Read-only access for aioubus / Home Assistant",
+		"read": {
+			"ubus": {
+				"luci-rpc": [ "getHostHints", "getDHCPLeases", "getWirelessDevices", "getNetworkDevices", "getBoardJSON" ],
+				"iwinfo": [ "assoclist" ],
+				"hostapd.*": [ "get_clients" ],
+				"dhcp": [ "ipv4leases" ],
+				"system": [ "board" ],
+				"uci": [ "get" ],
+				"file": [ "read", "exec" ]
+			},
+			"uci": [ "dhcp", "wireless", "firewall" ],
+			"file": {
+				"/tmp/dhcp.leases": [ "read" ],
+				"/usr/bin/arp-scan": [ "exec" ],
+				"/sbin/ip -4 neigh show": [ "exec" ]
+			}
+		}
+	}
+}
+ACL
+grep -qxF /usr/share/rpcd/acl.d/aioubus.json /etc/sysupgrade.conf ||
+  echo /usr/share/rpcd/acl.d/aioubus.json >> /etc/sysupgrade.conf
+s=$(uci -q show rpcd | sed -n "s/^rpcd\.\([^.]*\)\.username='hass'$/\1/p" | head -n 1)
+[ -n "$s" ] || { s=aioubus; uci set rpcd."$s"=login; uci set rpcd."$s".username=hass; uci set rpcd."$s".password='$p$hass'; }
+uci -q get rpcd."$s".read | grep -qw aioubus || uci add_list rpcd."$s".read=aioubus
+uci commit rpcd && /etc/init.d/rpcd reload
+```
+
+Then set the password, as a separate command (inside a pasted block,
+`passwd` would read the following lines as the password):
+
+```sh
+passwd hass
+```
+
+What the block does:
+
+- installs the packages from *What the device needs*, `arp-scan` included,
+  so that wired clients and clients of bridged access points are detected;
+- creates a system user `hass` with the shell `/bin/false`. It cannot log
+  in over SSH or forward ports: dropbear rejects users whose shell is not
+  in `/etc/shells`;
+- installs the ACL group `aioubus` in `/usr/share/rpcd/acl.d/aioubus.json`
+  and lists that file in `/etc/sysupgrade.conf`;
+- creates the rpcd login `hass` with the password `$p$hass`, meaning "check
+  `/etc/shadow`". `passwd` stores a salted SHA-256 hash there. (A hash
+  from `uhttpd -m` would be MD5-crypt with an empty salt.) An existing
+  `hass` login, for example from older Home Assistant docs, gets the group
+  added instead, and keeps its password;
+- reloads rpcd. A reload loads the new ACL and keeps existing sessions,
+  unlike a restart, which logs out everyone, LuCI included.
+
+The block is idempotent and never touches root. The package
+[`openwrt/rpcd-acl-aioubus`](openwrt/README.md) does the same with
+`apk add`, but it is not in an OpenWrt feed yet.
+
+The ACL on its own, as installed by the block:
 
 ```json
 {
@@ -537,20 +622,6 @@ yet. Create `/usr/share/rpcd/acl.d/aioubus.json`:
 }
 ```
 
-Then add a login to `/etc/config/rpcd` and restart rpcd:
-
-```sh
-HASH=$(uhttpd -m 'a-strong-password')
-cat >> /etc/config/rpcd <<EOF
-
-config login
-	option username 'hass'
-	option password '$HASH'
-	list read 'aioubus'
-EOF
-/etc/init.d/rpcd restart
-```
-
 How the ACL works:
 
 - `ubus` grants the procedures; uhttpd checks it before every call. Remove
@@ -561,6 +632,10 @@ How the ACL works:
   `exec` entry against the **whole command line**: an entry with arguments
   (`/sbin/ip -4 neigh show`) allows exactly that command line, and an entry
   without arguments (`/usr/bin/arp-scan`) allows any arguments.
+- Every entry is a glob pattern: `hostapd.*`, or `/sbin/ip -[46] neigh show`
+  in LuCI's own ACL. `SessionInfo.acls` returns the patterns as granted.
+- ubus `list` shows every object and method, including ones the ACL does
+  not allow. It tells you what is installed, not what you may call.
 - `uci` `network` is deliberately missing: that config can contain PPPoE
   credentials. Without it, `list_lan_interfaces()` takes the WAN device from
   `board.json`; add `network` if your WAN is not described there (e.g. a
@@ -636,14 +711,14 @@ Taken from the sources and from captured traffic (see *Verification* below):
 
 | Area | Basis |
 |---|---|
-| Login, wrong credentials, session expiry (`-32002`), object/method not found, invalid argument, procedure `PERMISSION_DENIED`, no-payload results, request parse errors | Captured from OpenWrt 25.12.5 and 24.10.8 (uhttpd) and 24.10.8 (nginx-mod-ubus), and exercised live by `tests/test_live.py` on all three over HTTP and, for uhttpd, HTTPS |
+| Login, wrong credentials, session expiry (`-32002`), object/method not found, invalid argument, procedure `PERMISSION_DENIED`, no-payload results, request parse errors | Captured from OpenWrt 25.12.5 and 24.10.8 (uhttpd) and 24.10.8 (nginx-mod-ubus; the 24.10 bodies are kept as regression tests). Exercised live by `tests/test_live.py` on 25.12.7 over HTTP and HTTPS |
 | `getHostHints`, `getDHCPLeases`, `getNetworkDevices`, `getBoardJSON`, `system board`, `uci get`, `file read`, `list` | Captured from real devices with real DHCP clients (Docker `openwrt/rootfs` x86-64 images) |
 | `dhcp ipv4leases` | Captured from 25.12.5 running full odhcpd with real DHCP clients |
-| The minimal ACL above | Tested live with a restricted account on 25.12.5 and 24.10.8 |
+| The minimal ACL and `openwrt/setup.sh` | The lab provisions its restricted account with `openwrt/setup.sh`; `tests/test_live.py` checks on 25.12.7 that `get_presence()` with that account sees the Wi-Fi and LAN fakes without a single re-login. The setup block was also checked against a login from the old Home Assistant docs (extended, password kept) and on a fresh router (no password until `passwd`) |
 | `hostapd.* get_clients` (2.4 GHz AP, associated stations), `getWirelessDevices` with AP and station interfaces | Captured from 25.12.5 in the QEMU lab (`real_test/`), where the radios are virtual (`mac80211_hwsim`) and five stations really associate with hostapd, and exercised live by `tests/test_live.py`. Signal and rates there come from the simulator, not from a real driver. |
 | `iwinfo assoclist` | Field names checked against a response from a real radio on OpenWrt 25.12.6 (ath79), whose raw body was not kept; the fixture is derived from rpcd's `iwinfo.c` with synthetic values |
-| `file exec` (`ip -4 neigh show`, `arp-scan`), status 4 when arp-scan is missing, status 6 for a command line outside the ACL, root's default ACL (table above) | Output formats, statuses and ACL behaviour observed on OpenWrt 25.12.6 with arp-scan 1.10.0 (2026-11-01); fixtures derived from rpcd's `file.c` with synthetic addresses, raw bodies not kept |
-| `get_presence()` rule | Field test on OpenWrt 25.12.6 (see *Presence and grace periods*); unit tests against the fixtures above. Not yet run in the QEMU lab |
+| `file exec` (`ip -4 neigh show`, `arp-scan`), status 4 when arp-scan is missing, status 6 for a command line outside the ACL, root's default ACL (table above) | Output formats, statuses and ACL behaviour observed on OpenWrt 25.12.6 with arp-scan 1.10.0 (2026-11-01) and again on 25.12.7 (2026-12-22: status 4 for an allowed but missing path, 6 for a path outside the ACL, both without a re-login; `-32002` and one re-login for a procedure outside the ACL; glob patterns in paths); fixtures derived from rpcd's `file.c` with synthetic addresses, raw bodies not kept |
+| `get_presence()` rule | Field test on OpenWrt 25.12.6 (see *Presence and grace periods*); unit tests against the fixtures above; live in the QEMU lab on 25.12.7, with Wi-Fi stations and LAN fakes in all address profiles (DHCP, no hostname, fixed IP, quiet) |
 | `uci get network`/`firewall` shapes, `firewall` access for root | Shape as for other `uci get` captures; root's access to `firewall` not tested |
 | `hostapd.*` for wired 802.1X, 5 GHz, unauthorized stations, MFP | From source only (`hostapd/src/src/ap/ubus.c` in openwrt/openwrt, `luci.c` in openwrt/luci). The models keep the untouched payload in `raw`. |
 | Infinite leases (`expires: false`, `valid: -1`), DHCPv6 leases, odhcpd's pre-2024 field names | From source only |

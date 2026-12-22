@@ -2,6 +2,21 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- Supported OpenWrt versions follow OpenWrt's new policy: the current
+  stable series (25.12) and `main`. 24.10 is no longer supported; its
+  captured bodies stay as parser regression tests.
+- README: the non-root setup is now a copy-paste block,
+  [`openwrt/setup.sh`](openwrt/setup.sh). It creates the system user
+  `hass` (no shell; dropbear refuses it), an rpcd login checked against
+  `/etc/shadow` (salted SHA-256 instead of the unsalted MD5 that
+  `uhttpd -m` writes), installs the `aioubus` ACL and `arp-scan`, and
+  reloads rpcd instead of restarting it. A login from older Home Assistant
+  docs is extended and keeps its password.
+- New: `openwrt/rpcd-acl-aioubus`, an OpenWrt package with the same ACL,
+  user and login (not in an OpenWrt feed yet), with build and test notes.
+
 ## 0.5.1 — 2026-12-22
 
 - `get_dnsmasq_leases()` without a path falls back to `/tmp/dhcp.leases`

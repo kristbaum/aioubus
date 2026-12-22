@@ -16,7 +16,8 @@ from that single call; nothing carries over between calls.
 - `tests/`: unit tests against `FakeUbus` (`conftest.py`), a local HTTP/HTTPS server that replays fixtures
 - `tests/fixtures/openwrt-*`: raw bodies captured from real devices; `derived/` holds bodies written from upstream source, with the source cited
 - `scripts/capture_fixtures.py`: captures new fixtures from a live device
-- `real_test/`: QEMU OpenWrt lab with fake wired and Wi-Fi clients (see below)
+- `openwrt/`: copy-paste router setup (`setup.sh`) and the `rpcd-acl-aioubus` package; see its README
+- `real_test/`: QEMU OpenWrt lab with fake LAN and Wi-Fi clients (see below)
 
 ## Checks
 
@@ -54,8 +55,9 @@ session handling. It is documented in
   a status from the lab.
 - New live tests go in `tests/test_live.py`, marked `live`. They must skip
   cleanly when their `AIOUBUS_LIVE_*` variables are unset.
-- The lab installs the ACL from the README's *Minimal ACL* section verbatim.
-  If you change that ACL, run the lab again.
+- The lab creates its restricted account with `openwrt/setup.sh`, which the
+  README quotes verbatim (`tests/test_openwrt_files.py` keeps the copies
+  identical). If you change the ACL or the block, run `lab.sh accounts`.
 
 ## Conventions
 

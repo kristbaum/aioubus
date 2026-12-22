@@ -3,6 +3,7 @@
 #
 # Usage (run as your normal user; sudo is invoked only for network setup and fake devices):
 #   lab.sh up              image + network + boot + provision (idempotent, safe to re-run)
+#   lab.sh accounts        (re)create the restricted accounts from openwrt/setup.sh
 #   lab.sh test [args]     bring all fake devices up, then run the live tests over HTTP and HTTPS
 #                          (extra args go to pytest, e.g. `lab.sh test -k wifi`)
 #   lab.sh capture         capture raw fixtures from the lab into .lab/captures/
@@ -170,27 +171,12 @@ cmd_stop() {
 cmd_provision() {
   if rssh test -f /etc/testlab-provisioned; then return; fi
 
-  log "installing packages and configuring rpcd ACL"
-  # The README's minimal ACL, so the restricted-user tests use exactly what is documented.
-  local acl
-  acl="$(awk '/^#+ Minimal ACL/{f=1} f&&/^```json$/{g=1;next} g&&/^```$/{exit} g' "$REPO/README.md")"
-  [[ -n "$acl" ]] || die "could not extract the ACL from README.md"
-
+  log "installing packages"
   rssh sh -es <<EOF
 apk update >/dev/null
 apk add kmod-mac80211-hwsim wpad-mbedtls iw arp-scan >/dev/null
 f=\$(grep -l '^mac80211_hwsim' /etc/modules.d/* 2>/dev/null | head -n1)
 echo 'mac80211_hwsim radios=8' > "\${f:-/etc/modules.d/50-mac80211-hwsim}"
-
-cat > /usr/share/rpcd/acl.d/aioubus.json <<'ACL'
-$acl
-ACL
-uci -q delete rpcd.testlab || true
-uci set rpcd.testlab=login
-uci set rpcd.testlab.username='$ACL_USER'
-uci set rpcd.testlab.password="\$(uhttpd -m '$ACL_PASSWORD')"
-uci add_list rpcd.testlab.read='aioubus'
-uci commit rpcd
 EOF
 
   log "rebooting to load 8 hwsim radios"
@@ -232,10 +218,58 @@ EOF
   rssh touch /etc/testlab-provisioned
 }
 
+# ---------------------------------------------------------------------------
+# accounts: the restricted "hass" login from openwrt/setup.sh, exactly as the
+# README tells users to create it, plus a login with the old HA docs' ACL.
+# Re-runs whenever setup.sh changes (its hash is stored on the router).
+# ---------------------------------------------------------------------------
+cmd_accounts() {
+  local want
+  want="$(sha256sum "$REPO/openwrt/setup.sh" | cut -d' ' -f1)"
+  [[ "$(rssh cat /etc/testlab-accounts 2>/dev/null)" == "$want" ]] && return
+
+  log "creating accounts: $ACL_USER (openwrt/setup.sh), $LEGACY_USER (old HA docs ACL)"
+  # Lab versions before setup.sh created a login section named "testlab".
+  rssh 'uci -q delete rpcd.testlab; uci commit rpcd'
+  rssh sh -s < "$REPO/openwrt/setup.sh"
+  rssh sh -es <<EOF
+printf '%s\n%s\n' '$ACL_PASSWORD' '$ACL_PASSWORD' | passwd hass >/dev/null 2>&1
+cat > /usr/share/rpcd/acl.d/hass.json <<'ACL'
+{
+  "hass": {
+    "description": "Access role for OpenWrt ubus integration",
+    "read": {
+      "ubus": {
+        "hostapd.*": ["get_clients"],
+        "uci": ["get"],
+        "dhcp": ["ipv4leases"],
+        "file": ["read"]
+      },
+      "file": {
+        "/tmp/dhcp.leases": ["read"]
+      }
+    },
+    "write": {}
+  }
+}
+ACL
+uci -q delete rpcd.legacy || true
+uci set rpcd.legacy=login
+uci set rpcd.legacy.username='$LEGACY_USER'
+uci set rpcd.legacy.password="\$(uhttpd -m '$LEGACY_PASSWORD')"
+uci add_list rpcd.legacy.read='hass'
+uci add_list rpcd.legacy.read='unauthenticated'
+uci commit rpcd
+/etc/init.d/rpcd reload
+echo '$want' > /etc/testlab-accounts
+EOF
+}
+
 cmd_up() {
   cmd_image
   cmd_start
   cmd_provision
+  cmd_accounts
   log "lab ready: http(s)://$ROUTER/ubus  root/$ROOT_PASSWORD  $ACL_USER/$ACL_PASSWORD"
 }
 
@@ -247,6 +281,8 @@ live_env() { # live_env <scheme>
   echo "AIOUBUS_LIVE_PASSWORD=$ROOT_PASSWORD"
   echo "AIOUBUS_LIVE_ACL_USER=$ACL_USER"
   echo "AIOUBUS_LIVE_ACL_PASSWORD=$ACL_PASSWORD"
+  echo "AIOUBUS_LIVE_LEGACY_USER=$LEGACY_USER"
+  echo "AIOUBUS_LIVE_LEGACY_PASSWORD=$LEGACY_PASSWORD"
   echo "AIOUBUS_LIVE_EXPECT_WIRED=$("$HERE/fakedevs.sh" expect wired)"
   echo "AIOUBUS_LIVE_EXPECT_FIXED=$("$HERE/fakedevs.sh" expect fixed)"
   echo "AIOUBUS_LIVE_EXPECT_WIFI=$("$HERE/fakedevs.sh" expect wifi)"
@@ -335,6 +371,7 @@ cmd_destroy() {
 cmd="${1:-}"; shift || true
 case "$cmd" in
   up)        cmd_up ;;
+  accounts)  cmd_accounts ;;
   test)      cmd_test "$@" ;;
   capture)   cmd_capture ;;
   fakes)     fakedevs "$@" ;;

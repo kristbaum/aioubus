@@ -4,6 +4,7 @@
     AIOUBUS_LIVE_PASSWORD=... \\
     [AIOUBUS_LIVE_USERNAME=root] \\
     [AIOUBUS_LIVE_ACL_USER=hass AIOUBUS_LIVE_ACL_PASSWORD=...] \\
+    [AIOUBUS_LIVE_LEGACY_USER=olddocs AIOUBUS_LIVE_LEGACY_PASSWORD=...] \\
     [AIOUBUS_LIVE_EXPECT_WIRED=mac=name,... AIOUBUS_LIVE_EXPECT_FIXED=mac=name,...] \\
     [AIOUBUS_LIVE_EXPECT_WIFI=mac=name,...] \\
     [AIOUBUS_LIVE_EXPECT_ARP_SCAN=1] \\
@@ -16,6 +17,10 @@ QEMU lab in ``real_test/`` sets them from its fake devices (``lab.sh test``).
 ``AIOUBUS_LIVE_EXPECT_ARP_SCAN`` asserts that ``arp-scan`` is installed and
 that the expected hosts are present according to :meth:`get_presence`.
 
+``AIOUBUS_LIVE_ACL_USER`` is an account created with ``openwrt/setup.sh``;
+``AIOUBUS_LIVE_LEGACY_USER`` one with the ACL from Home Assistant's docs
+before aioubus 0.6 (``hostapd.*``, ``uci get``, the dnsmasq lease file).
+
 HTTPS URLs are tested with certificate verification disabled.
 """
 
@@ -24,6 +29,7 @@ import contextlib
 import os
 from collections.abc import AsyncIterator
 
+import aiohttp
 import pytest
 from yarl import URL
 
@@ -66,7 +72,13 @@ def assert_hint_name(hint: HostHint, expected: str) -> None:
     assert (hint.name or "").partition(".")[0] == expected, hint
 
 
-def make_client(username: str, password: str, *, session_timeout: int | None = None) -> UbusClient:
+def make_client(
+    username: str,
+    password: str,
+    *,
+    session_timeout: int | None = None,
+    session: aiohttp.ClientSession | None = None,
+) -> UbusClient:
     assert LIVE_URL is not None
     url = URL(LIVE_URL)
     assert url.host is not None
@@ -80,7 +92,29 @@ def make_client(username: str, password: str, *, session_timeout: int | None = N
         path=url.path,
         verify_ssl=False,
         session_timeout=session_timeout,
+        session=session,
     )
+
+
+class RequestLog:
+    """Request bodies sent through an ``aiohttp`` session, to count logins."""
+
+    def __init__(self) -> None:
+        self.bodies: list[bytes] = []
+        trace = aiohttp.TraceConfig()
+        trace.on_request_chunk_sent.append(self._on_chunk)
+        self.trace = trace
+
+    async def _on_chunk(
+        self,
+        _session: aiohttp.ClientSession,
+        _ctx: object,
+        params: aiohttp.TraceRequestChunkSentParams,
+    ) -> None:
+        self.bodies.append(params.chunk)
+
+    def logins(self) -> int:
+        return sum(b'"session", "login"' in body for body in self.bodies)
 
 
 @pytest.fixture
@@ -255,10 +289,49 @@ async def test_live_restricted_acl() -> None:
             await client.file_read("/etc/shadow")
         with pytest.raises(UbusPermissionError):
             await client.call("luci", "setLocaltime", localtime=0)
-        # Everything get_presence() uses is in the documented ACL.
-        presence = await client.get_presence()
-        assert presence.arp_scan_available == EXPECT_ARP_SCAN
-        if EXPECT_WIFI:
-            assert presence.wifi_available
         with pytest.raises(UbusPermissionError):
             await client.file_exec("/sbin/ip", ["-4", "neigh", "show", "dev", "br-lan"])
+
+
+@pytest.mark.skipif(not os.environ.get("AIOUBUS_LIVE_ACL_USER"), reason="no ACL user")
+async def test_live_restricted_acl_presence() -> None:
+    # Everything get_presence() uses is in the documented ACL: no call is
+    # rejected, so the only login is the first one.
+    log = RequestLog()
+    async with aiohttp.ClientSession(trace_configs=[log.trace]) as session:
+        client = make_client(
+            os.environ["AIOUBUS_LIVE_ACL_USER"],
+            os.environ["AIOUBUS_LIVE_ACL_PASSWORD"],
+            session=session,
+        )
+        presence = await client.get_presence()
+    assert log.logins() == 1, log.logins()
+    assert presence.arp_scan_available == EXPECT_ARP_SCAN
+    if EXPECT_WIFI:
+        assert presence.wifi_available
+        assert EXPECT_WIFI.keys() <= {
+            mac for mac, c in presence.clients.items() if "wifi" in c.sources
+        }
+    if EXPECT_ARP_SCAN:
+        for mac in EXPECT_WIRED.keys() | EXPECT_FIXED.keys():
+            assert {"arp", "neighbor"} & presence.clients[mac].sources, mac
+
+
+@pytest.mark.skipif(not os.environ.get("AIOUBUS_LIVE_LEGACY_USER"), reason="no legacy user")
+async def test_live_legacy_acl() -> None:
+    client = make_client(
+        os.environ["AIOUBUS_LIVE_LEGACY_USER"], os.environ["AIOUBUS_LIVE_LEGACY_PASSWORD"]
+    )
+    async with client:
+        # `uci get dhcp` is denied: the lease file is read from its default path.
+        leases = {lease.mac: lease for lease in await client.get_dnsmasq_leases()}
+        for mac, name in EXPECT_WIRED.items():
+            assert mac in leases, mac
+            assert (leases[mac].hostname or "") == name, leases[mac]
+        # No luci-rpc, iwinfo or file exec: Wi-Fi through the hostapd fallback only.
+        presence = await client.get_presence()
+        assert not presence.arp_scan_available
+        assert all(c.sources == {"wifi"} for c in presence.clients.values())
+        if EXPECT_WIFI:
+            assert presence.wifi_available
+            assert EXPECT_WIFI.keys() <= presence.clients.keys()

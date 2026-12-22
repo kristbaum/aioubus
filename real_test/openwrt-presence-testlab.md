@@ -31,7 +31,8 @@ safely: `up` skips the steps that are already done, so after `stop`, running
 | ubus endpoint | `http://192.168.77.1/ubus`, `https://192.168.77.1/ubus` (self-signed) |
 | LuCI | <http://192.168.77.1/> |
 | root | `root` / `testlab-root` |
-| restricted user | `hass` / `testlab-hass`, with the README's minimal `aioubus` ACL |
+| restricted user | `hass` / `testlab-hass`, created by `openwrt/setup.sh` (the README's setup block, ACL group `aioubus`) |
+| legacy user | `olddocs` / `testlab-olddocs`, with the ACL from Home Assistant's docs before aioubus 0.6 (group `hass`: `hostapd.*`, `uci get`, the dnsmasq lease file) |
 | Wi-Fi AP | SSID `testnet`, PSK `testtest`, 2.4 GHz channel 1, on `radio0` |
 | ssh | `./real_test/lab.sh ssh` (key in `real_test/.lab/id_ed25519`) |
 
@@ -52,6 +53,7 @@ and runs `pytest -m live tests/test_live.py` twice, over `http` and over
 | `AIOUBUS_LIVE_URL` | `http://192.168.77.1/ubus`, then `https://...` |
 | `AIOUBUS_LIVE_PASSWORD` | root password |
 | `AIOUBUS_LIVE_ACL_USER` / `_PASSWORD` | restricted `hass` account |
+| `AIOUBUS_LIVE_LEGACY_USER` / `_PASSWORD` | `olddocs` account with the old HA docs ACL |
 | `AIOUBUS_LIVE_EXPECT_WIRED` | `mac=name,...` of the wired DHCP fakes that are up (`mac=` for one that sends no hostname) |
 | `AIOUBUS_LIVE_EXPECT_FIXED` | `mac=name,...` of the wired fixed-IP fakes that are up (`mac=` for one with no name on the router) |
 | `AIOUBUS_LIVE_EXPECT_WIFI` | `mac=name,...` of the Wi-Fi fakes that are up |
@@ -60,7 +62,10 @@ Together the live tests cover:
 
 - login, every typed wrapper, `list`, and session expiry followed by re-login
 - the restricted ACL: allowed calls work, `file.read /etc/shadow` and
-  `luci.setLocaltime` raise `UbusPermissionError`
+  `luci.setLocaltime` raise `UbusPermissionError`, and `get_presence()`
+  finds every fake without a single re-login
+- the old HA docs ACL: names from the dnsmasq lease file although
+  `uci get dhcp` is denied, and Wi-Fi presence through the hostapd fallback
 - wired DHCP fakes appear in `getHostHints` with an IPv4 address and their
   DHCP hostname, and in the dnsmasq lease file read through `file.read`. A
   fake that sends no hostname has a lease and an address, but no name.
@@ -194,8 +199,9 @@ Review the files, then copy the useful ones into `tests/fixtures/`.
 **Home Assistant (ubus integration):** HA must reach `192.168.77.1`, which
 exists only on this host. Run HA Core or the HA container on the same host;
 with Docker, use `--network host`. Configure the integration with host `192.168.77.1`
-and the `hass` / `testlab-hass` account. Its ACL is the one the README
-documents for Home Assistant. For the legacy YAML tracker:
+and the `hass` / `testlab-hass` account, created exactly as the README
+tells users to (`openwrt/setup.sh`). To check an upgrade from the old HA
+docs, use `olddocs` / `testlab-olddocs`. For the legacy YAML tracker:
 
 ```yaml
 device_tracker:
@@ -227,21 +233,26 @@ never notice them.
    DROP policy discards the bridged DHCP traffic.
 3. **start:** boots QEMU in the background (`.lab/qemu.pid`) with the serial
    console logged to `.lab/serial.log`, and waits for ssh.
-4. **provision:** runs `apk add kmod-mac80211-hwsim wpad-mbedtls iw`, sets
-   `mac80211_hwsim radios=8`, and installs the ACL from the README's *Minimal
-   ACL* section. The ACL is extracted from README.md, so the lab tests what
-   the README documents. It then adds the `hass` login, reboots, generates
+4. **provision:** runs `apk add kmod-mac80211-hwsim wpad-mbedtls iw arp-scan`,
+   sets `mac80211_hwsim radios=8`, reboots, generates
    `/etc/config/wireless`, brings up the AP on `radio0`, and writes the
    disabled station configs for the Wi-Fi fakes (`fakedevs.sh setup`).
    The stock image already includes `luci-ssl`, `rpcd-mod-luci`,
    `rpcd-mod-file` and `uhttpd-mod-ubus`.
+5. **accounts:** pipes `openwrt/setup.sh` into a shell on the router and
+   sets the `hass` password with `passwd`, exactly as the README tells users
+   to. A unit test keeps the README's copy of the block identical to the
+   file, so the lab tests what the README documents. It also creates the
+   `olddocs` login with the old HA docs ACL. The step stores the hash of
+   `setup.sh` on the router and runs again on the next `up` (or
+   `lab.sh accounts`) whenever the file changes.
 
 Provisioning needs internet in the VM. That goes through the WAN port and
 QEMU's NAT. Afterwards the lab works offline.
 
-To try another release, set `OPENWRT_VERSION=24.10.8` before the first
-`up`, or run `reset` first. 24.10 uses `opkg`, not `apk`, so the provision
-step needs adjusting for it.
+The lab targets the supported OpenWrt series (see the README, *Supported
+OpenWrt versions*). For a newer release, set `OPENWRT_VERSION` before the
+first `up`, or run `reset` first.
 
 ## Manual checks
 
@@ -277,7 +288,8 @@ curl -s http://192.168.77.1/ubus -d "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"
 - **`fakes wait` times out:** run `./real_test/lab.sh ssh "logread | grep -E 'hostapd|wpa_supplicant'"`.
   All radios must share band and channel, and `setup` forces `2g`/`1`.
 - **ubus `-32002` / status 6 for `hass`:** check the ACL JSON on the router
-  (`/usr/share/rpcd/acl.d/aioubus.json`), then run `service rpcd restart`.
+  (`/usr/share/rpcd/acl.d/aioubus.json`), then run `service rpcd reload`
+  (a reload keeps sessions; a restart logs everyone out).
 - **Start over:** run `./real_test/lab.sh reset && ./real_test/lab.sh up`.
   The download is kept. `destroy` also removes the bridge, the fakes and
   the cached image.
