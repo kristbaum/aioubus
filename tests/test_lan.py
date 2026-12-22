@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 from conftest import TOKEN_1, FakeUbus, body, derived, result
-from router_fake import ANNA, NOHOST, PI, WIFI_MAC, Router
+from router_fake import ANNA, ARP_SCAN, ARP_SCAN_BINARY, NOHOST, PI, WIFI_MAC, Router
 
 from aioubus import (
     InterfaceAddress,
@@ -176,7 +176,7 @@ async def test_arp_scan(client: UbusClient, ubus: FakeUbus, router: Router) -> N
     replies = await client.arp_scan("br-lan", ["192.168.77.240", "192.168.77.133"])
 
     assert last_params(ubus)[3] == {
-        "command": "/usr/bin/arp-scan",
+        "command": ARP_SCAN,
         "params": ["-I", "br-lan", "-q", "-x", "--retry=2", "192.168.77.240", "192.168.77.133"],
     }
     # The duplicate reply for .240 is ignored.
@@ -187,9 +187,83 @@ async def test_arp_scan_chunks_and_dedupes(client: UbusClient, router: Router) -
     targets = [str(ip) for ip in ipaddress.IPv4Network("10.1.0.0/23").hosts()]  # 510
     await client.arp_scan("eth0.10", [*targets, targets[0]], retry=0)
 
-    calls = router.args_for("file", "exec", "/usr/bin/arp-scan")
+    calls = router.args_for("file", "exec", ARP_SCAN)
     assert [len(c["params"]) - 5 for c in calls] == [256, 254]
     assert calls[0]["params"][:5] == ["-I", "eth0.10", "-q", "-x", "--retry=0"]
+
+
+def exec_commands(router: Router) -> list[str]:
+    return [key[2] for key, _ in router.calls if key[:2] == ("file", "exec")]
+
+
+async def test_arp_scan_never_tries_the_binary_when_the_wrapper_runs(
+    client: UbusClient, router: Router
+) -> None:
+    await client.arp_scan("br-lan", ["192.168.77.240"])
+    await client.arp_scan("br-lan", ["192.168.77.240"])
+    assert exec_commands(router) == [ARP_SCAN, ARP_SCAN]
+
+
+@pytest.mark.parametrize("wrapper", ["file_exec_not_installed", "file_exec_denied"])
+async def test_arp_scan_falls_back_to_the_binary(
+    client: UbusClient, router: Router, wrapper: str
+) -> None:
+    # Older setups: no wrapper, or an ACL that grants only /usr/bin/arp-scan.
+    router.replies["file", "exec", ARP_SCAN] = derived(wrapper)
+    router.replies["file", "exec", ARP_SCAN_BINARY] = derived("file_exec_arp_scan")
+
+    assert await client.arp_scan("br-lan", ["192.168.77.240"])
+    await client.arp_scan("br-lan", ["192.168.77.240"])
+
+    # The command that ran is kept: the second scan goes straight to it.
+    assert exec_commands(router) == [ARP_SCAN, ARP_SCAN_BINARY, ARP_SCAN_BINARY]
+
+
+async def test_arp_scan_tries_the_wrapper_again_after_login(
+    client: UbusClient, router: Router
+) -> None:
+    router.replies["file", "exec", ARP_SCAN] = derived("file_exec_not_installed")
+    router.replies["file", "exec", ARP_SCAN_BINARY] = derived("file_exec_arp_scan")
+    await client.arp_scan("br-lan", ["192.168.77.240"])
+
+    router.replies["file", "exec", ARP_SCAN] = derived("file_exec_arp_scan")
+    await client.login()
+    await client.arp_scan("br-lan", ["192.168.77.240"])
+
+    assert exec_commands(router) == [ARP_SCAN, ARP_SCAN_BINARY, ARP_SCAN]
+
+
+async def test_arp_scan_retries_when_the_kept_command_stops_working(
+    client: UbusClient, router: Router
+) -> None:
+    router.replies["file", "exec", ARP_SCAN] = derived("file_exec_not_installed")
+    router.replies["file", "exec", ARP_SCAN_BINARY] = derived("file_exec_arp_scan")
+    await client.arp_scan("br-lan", ["192.168.77.240"])
+
+    # The router was set up again: the wrapper exists, arp-scan is denied.
+    router.replies["file", "exec", ARP_SCAN] = derived("file_exec_arp_scan")
+    router.replies["file", "exec", ARP_SCAN_BINARY] = derived("file_exec_denied")
+    assert await client.arp_scan("br-lan", ["192.168.77.240"])
+
+    assert exec_commands(router) == [ARP_SCAN, ARP_SCAN_BINARY, ARP_SCAN_BINARY, ARP_SCAN]
+
+
+async def test_arp_scan_wrapper_without_arp_scan(client: UbusClient, router: Router) -> None:
+    # The wrapper is installed but arp-scan is not: not an ACL problem.
+    router.replies["file", "exec", ARP_SCAN] = result(
+        0, {"code": 127, "stderr": "aioubus-arp-scan: /usr/bin/arp-scan is not installed\n"}
+    )
+    with pytest.raises(UbusArpScanUnavailableError):
+        await client.arp_scan("br-lan", ["192.168.77.240"])
+    assert exec_commands(router) == [ARP_SCAN]
+
+
+async def test_arp_scan_wrapper_missing_and_binary_denied(
+    client: UbusClient, router: Router
+) -> None:
+    router.replies["file", "exec", ARP_SCAN] = derived("file_exec_not_installed")
+    with pytest.raises(UbusPermissionError):
+        await client.arp_scan("br-lan", ["192.168.77.240"])
 
 
 async def test_arp_scan_no_targets(client: UbusClient, ubus: FakeUbus, router: Router) -> None:
@@ -224,7 +298,7 @@ async def test_arp_scan_rejects_bad_input(
 
 
 async def test_arp_scan_not_installed(client: UbusClient, router: Router) -> None:
-    router.replies["file", "exec", "/usr/bin/arp-scan"] = derived("file_exec_not_installed")
+    router.no_arp_scan()
     with pytest.raises(UbusArpScanUnavailableError) as exc:
         await client.arp_scan("br-lan", ["192.168.77.2"])
     assert isinstance(exc.value, UbusNotFoundError)
@@ -233,30 +307,30 @@ async def test_arp_scan_not_installed(client: UbusClient, router: Router) -> Non
 
 
 async def test_arp_scan_without_file_object(client: UbusClient, router: Router) -> None:
-    router.replies["file", "exec", "/usr/bin/arp-scan"] = body("object_not_found")
+    router.replies["file", "exec", ARP_SCAN] = body("object_not_found")
     with pytest.raises(UbusObjectNotFoundError) as exc:
         await client.arp_scan("br-lan", ["192.168.77.2"])
     assert not isinstance(exc.value, UbusArpScanUnavailableError)
 
 
 async def test_arp_scan_denied(client: UbusClient, router: Router) -> None:
-    router.replies["file", "exec", "/usr/bin/arp-scan"] = derived("file_exec_denied")
+    router.replies["file", "exec", ARP_SCAN] = derived("file_exec_denied")
     with pytest.raises(UbusPermissionError):
         await client.arp_scan("br-lan", ["192.168.77.2"])
 
 
 async def test_arp_scan_exit_code(client: UbusClient, router: Router) -> None:
-    router.replies["file", "exec", "/usr/bin/arp-scan"] = derived("file_exec_failed")
+    router.replies["file", "exec", ARP_SCAN] = derived("file_exec_failed")
     with pytest.raises(UbusCallError, match=r"exited with code 1: pcap_open_live: br-nope"):
         await client.arp_scan("br-nope", ["192.168.77.2"])
 
-    router.replies["file", "exec", "/usr/bin/arp-scan"] = result(0, {"code": 2})
+    router.replies["file", "exec", ARP_SCAN] = result(0, {"code": 2})
     with pytest.raises(UbusCallError, match=r"code 2: no stderr"):
         await client.arp_scan("br-lan", ["192.168.77.2"])
 
 
 async def test_arp_scan_malformed_exec_reply(client: UbusClient, router: Router) -> None:
-    router.replies["file", "exec", "/usr/bin/arp-scan"] = result(0, {"stdout": ""})
+    router.replies["file", "exec", ARP_SCAN] = result(0, {"stdout": ""})
     with pytest.raises(UbusResponseError):
         await client.arp_scan("br-lan", ["192.168.77.2"])
 

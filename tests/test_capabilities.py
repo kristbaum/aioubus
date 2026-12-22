@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 from conftest import FakeUbus, body, derived, login_body, result
-from router_fake import ANNA, HWSIM, NOHOST, PI, WIFI_MAC, Key, Router
+from router_fake import ANNA, ARP_SCAN, HWSIM, NOHOST, PI, WIFI_MAC, Key, Router
 
 from aioubus import (
     CapabilityReason,
@@ -68,7 +68,7 @@ async def test_presence_old_docs_acl_skips_denied_calls(
     assert len(logins) == 1
     assert not {k for k in called(router) if k[0] in {"luci-rpc", "iwinfo"}}
     assert ("file", "exec", "/sbin/ip") not in called(router)
-    assert ("file", "exec", "/usr/bin/arp-scan") not in called(router)
+    assert ("file", "exec", ARP_SCAN) not in called(router)
     # Wi-Fi through hostapd; the denied `uci get dhcp` is skipped too.
     assert result_.wifi_available
     assert result_.clients
@@ -121,7 +121,7 @@ async def test_presence_rejects_empty_sources(client: UbusClient) -> None:
 
 async def test_presence_status_reasons(client: UbusClient, router: Router) -> None:
     router.replies["luci-rpc", "getWirelessDevices"] = result(4)
-    router.replies["file", "exec", "/usr/bin/arp-scan"] = derived("file_exec_not_installed")
+    router.no_arp_scan()
     router.replies["file", "exec", "/sbin/ip"] = derived("file_exec_denied")
 
     status = (await client.get_presence()).status
@@ -152,9 +152,7 @@ async def test_presence_status_no_targets(client: UbusClient, router: Router) ->
     router.replies["luci-rpc", "getHostHints"] = result(6)
     router.replies["luci-rpc", "getDHCPLeases"] = result(0, {})
     router.replies["file", "exec", "/sbin/ip"] = derived("file_exec_no_output")
-    router.replies["file", "exec", "/usr/bin/arp-scan"] = result(
-        0, {"code": 0, "stdout": "arp-scan 1.10.0\n"}
-    )
+    router.replies["file", "exec", ARP_SCAN] = result(0, {"code": 0, "stdout": "arp-scan 1.10.0\n"})
     router.replies["uci", "get", "dhcp"] = result(6)
     router.replies["file", "read", "/tmp/dhcp.leases"] = result(4)
     router.replies["dhcp", "ipv4leases"] = result(3)
@@ -232,8 +230,8 @@ async def test_check_capabilities(client: UbusClient, ubus: FakeUbus, router: Ro
         CapabilityReason.MISSING_DEPENDENCY, missing=missing
     )
     # No scan, only a probe; and a fresh login first.
-    assert router.args_for("file", "exec", "/usr/bin/arp-scan") == [
-        {"command": "/usr/bin/arp-scan", "params": ["--version"]}
+    assert router.args_for("file", "exec", ARP_SCAN) == [
+        {"command": ARP_SCAN, "params": ["--version"]}
     ]
     assert ubus.requests[0]["params"][1:3] == ["session", "login"]
 

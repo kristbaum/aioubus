@@ -2,6 +2,25 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Security, router setup:** the ACL from 0.6.0's
+  [`openwrt/setup.sh`](openwrt/setup.sh) let the `hass` account run
+  `/usr/bin/arp-scan` with any arguments, because rpcd checks only the path
+  of an `exec` entry without arguments. `arp-scan -W <file>` writes a file
+  as root, so the account could overwrite any file on the router. The ACL
+  now grants only the new wrapper `/usr/libexec/aioubus-arp-scan`, which
+  runs arp-scan with nothing but the arguments `arp_scan()` sends. Run the
+  setup block again to update a router.
+- **Security, router setup:** the ACL no longer grants `uci get wireless`,
+  which returned the Wi-Fi keys; aioubus never read it.
+  `luci-rpc getWirelessDevices` still includes them (README, ACL section).
+- `arp_scan()`, `get_presence()` and `check_capabilities()` run the wrapper
+  and fall back to `/usr/bin/arp-scan` if it is missing or not granted
+  (root's LuCI ACL, routers set up with 0.6.0). The command that ran is kept
+  until the next login.
+- `rpcd-acl-aioubus` 0.2.0 installs the wrapper and the new ACL.
+
 ## 0.6.0 — 2026-12-22
 
 - `PresentClient.hostname`: the DHCP lease hostname, else the host-hint

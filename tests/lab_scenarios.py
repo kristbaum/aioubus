@@ -26,6 +26,7 @@ from aioubus import (
     UbusNotFoundError,
     UbusPermissionError,
 )
+from aioubus.client import ARP_SCAN_COMMAND, ARP_SCAN_WRAPPER
 
 
 @dataclass(frozen=True)
@@ -295,6 +296,31 @@ async def restricted_acl(lab: Lab) -> None:
         await client.call("luci", "setLocaltime", localtime=0)
     with pytest.raises(UbusPermissionError):
         await client.file_exec("/sbin/ip", ["-4", "neigh", "show", "dev", "br-lan"])
+    # The wireless config holds the Wi-Fi keys.
+    with pytest.raises(UbusPermissionError):
+        await client.uci_get_config("wireless")
+
+
+async def restricted_acl_arp_scan(lab: Lab) -> None:
+    # arp-scan runs only through the wrapper: arp-scan itself would take any
+    # argument, -W <file> included, which writes a file as root.
+    need(lab.expect.arp_scan, "arp-scan")
+    client = lab.client
+    with pytest.raises(UbusPermissionError):
+        await client.file_exec(ARP_SCAN_COMMAND, ["--version"])
+    (lan, *_) = await client.list_lan_interfaces()
+    own = str(lan.addresses[0].ip)
+    refused = await client.file_exec(
+        ARP_SCAN_WRAPPER, ["-I", lan.device, "-q", "-x", "--retry=1", "-W", "/tmp/x", own]
+    )
+    assert refused.code == 2, refused
+    assert "invalid address" in refused.stderr
+    assert refused.stdout == ""
+    assert (await client.file_exec(ARP_SCAN_WRAPPER, ["--version"])).code == 0
+    hints = await client.get_host_hints()
+    targets = [ip for hint in hints.values() for ip in hint.ipv4_addresses if ip != own]
+    replies = await client.arp_scan(lan.device, targets)
+    assert lab.expect.lan.keys() | lab.expect.fixed.keys() <= replies.keys()
 
 
 async def restricted_acl_presence(lab: Lab) -> None:
@@ -376,7 +402,9 @@ SCENARIOS: dict[str, dict[str, Scenario]] = {
             ipv6_only_not_present,
         )
     },
-    "acl": {f.__name__: f for f in (restricted_acl, restricted_acl_presence)},
+    "acl": {
+        f.__name__: f for f in (restricted_acl, restricted_acl_arp_scan, restricted_acl_presence)
+    },
     "legacy": {f.__name__: f for f in (legacy_acl,)},
 }
 """Scenarios per account: root, the ``openwrt/setup.sh`` account, the old-docs account."""

@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=rpcd-acl-aioubus
-PKG_VERSION:=0.1.0
+PKG_VERSION:=0.2.0
 PKG_RELEASE:=1
 
 PKG_MAINTAINER:=kristbaum
@@ -28,7 +28,8 @@ define Package/rpcd-acl-aioubus/description
   Pulls in rpcd-mod-luci (host hints, DHCP leases, LAN devices) and
   arp-scan, so that every client on the LAN is detected, wired ones and
   those on bridged access points included, not only this device's own
-  Wi-Fi clients.
+  Wi-Fi clients. The group runs arp-scan only through a wrapper that
+  accepts the arguments aioubus uses.
 endef
 
 define Build/Compile
@@ -37,6 +38,8 @@ endef
 define Package/rpcd-acl-aioubus/install
 	$(INSTALL_DIR) $(1)/usr/share/rpcd/acl.d
 	$(INSTALL_DATA) ./files/aioubus.json $(1)/usr/share/rpcd/acl.d/aioubus.json
+	$(INSTALL_DIR) $(1)/usr/libexec
+	$(INSTALL_BIN) ./files/aioubus-arp-scan $(1)/usr/libexec/aioubus-arp-scan
 	$(INSTALL_DIR) $(1)/etc/uci-defaults
 	$(INSTALL_BIN) ./files/rpcd-acl-aioubus.defaults $(1)/etc/uci-defaults/90-rpcd-acl-aioubus
 endef

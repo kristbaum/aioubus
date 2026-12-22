@@ -81,7 +81,7 @@ any more.
 | `get_hostapd_clients`, `list_hostapd_interfaces` | `hostapd.<iface>` | `hostapd`/`wpad` (ubus support is built in) | on devices with Wi-Fi |
 | `get_iwinfo_assoclist` | `iwinfo` | `rpcd-mod-iwinfo` | yes (dependency of `luci-base`) |
 | `file_exec`, `get_ipv4_neighbors` | `file` | `rpcd-mod-file` (`/sbin/ip` is busybox) | yes |
-| `arp_scan` | `file` | `rpcd-mod-file` + **`arp-scan`** (`apk add arp-scan`, official feed, about 216 KiB with `libpcap1`) | no |
+| `arp_scan` | `file` | `rpcd-mod-file` + **`arp-scan`** (`apk add arp-scan`, official feed, about 216 KiB with `libpcap1`); for a non-root account also the wrapper `/usr/libexec/aioubus-arp-scan` from [`openwrt/setup.sh`](openwrt/setup.sh) | no |
 | `get_presence` | all of the above | LuCI plus `arp-scan` for clients that are not on the router's own Wi-Fi | `arp-scan` no |
 | `get_odhcpd_ipv4_leases` | `dhcp` | full `odhcpd` (**not** `odhcpd-ipv6only`, the default on 25.12) serving DHCPv4 | no |
 
@@ -359,10 +359,16 @@ for iface in await client.list_wifi_ap_interfaces():  # e.g. ('phy0-ap0',)
 
 ### `arp_scan(interface, targets, *, retry=2)`
 
-Runs `/usr/bin/arp-scan -I <interface> -q -x --retry=<retry> <ip>…` through
+Runs `arp-scan -I <interface> -q -x --retry=<retry> <ip>…` through
 `file exec` and returns `{mac: ip}` for the hosts that replied. Targets must
 be IPv4 literals and the interface a valid device name (`ValueError`
 otherwise); they are sent in chunks of 256.
+
+It runs the wrapper `/usr/libexec/aioubus-arp-scan` that
+[`openwrt/setup.sh`](openwrt/setup.sh) and `rpcd-acl-aioubus` install, which
+accepts only these arguments. If the wrapper is missing or the ACL does not
+grant it, `/usr/bin/arp-scan` itself is run, as root's LuCI ACL allows. The
+command that worked is used until the next login.
 
 ```python
 replies = await client.arp_scan("br-lan", ["192.168.1.20", "192.168.1.21"])
@@ -370,7 +376,7 @@ replies = await client.arp_scan("br-lan", ["192.168.1.20", "192.168.1.21"])
 
 Needs `apk add arp-scan`. If it is not installed,
 `UbusArpScanUnavailableError` (a `UbusNotFoundError`) is raised; if the ACL
-does not allow it, `UbusPermissionError`; if arp-scan exits with an error,
+allows neither command, `UbusPermissionError`; if arp-scan exits with an error,
 `UbusCallError` with the first line of its stderr.
 
 ### `get_ipv4_neighbors()` and `list_lan_interfaces()`
@@ -601,7 +607,7 @@ No `aiohttp` or `json` exception escapes unwrapped (the original is kept as
 | `luci-rpc` (`getHostHints`, `getDHCPLeases`, `getNetworkDevices`, `getWirelessDevices`, `getBoardJSON`), `system board`, `uci get dhcp`/`wireless` | allowed |
 | `iwinfo assoclist` | allowed |
 | `file exec /sbin/ip -4 neigh show` (exactly this command line) | allowed |
-| `file exec /usr/bin/arp-scan` (any arguments) | allowed; needs `apk add arp-scan` |
+| `file exec /usr/bin/arp-scan` (any arguments) | allowed; needs `apk add arp-scan` (root may run anything as root anyway) |
 | `hostapd.* get_clients` | **denied** (`-32002`) |
 | `file read /tmp/dhcp.leases` (`get_dnsmasq_leases`) | **denied** (status 6) |
 
@@ -640,18 +646,77 @@ cat > /usr/share/rpcd/acl.d/aioubus.json <<'ACL'
 				"uci": [ "get" ],
 				"file": [ "read", "exec" ]
 			},
-			"uci": [ "dhcp", "wireless", "firewall" ],
+			"uci": [ "dhcp", "firewall" ],
 			"file": {
 				"/tmp/dhcp.leases": [ "read" ],
-				"/usr/bin/arp-scan": [ "exec" ],
+				"/usr/libexec/aioubus-arp-scan": [ "exec" ],
 				"/sbin/ip -4 neigh show": [ "exec" ]
 			}
 		}
 	}
 }
 ACL
-grep -qxF /usr/share/rpcd/acl.d/aioubus.json /etc/sysupgrade.conf ||
-  echo /usr/share/rpcd/acl.d/aioubus.json >> /etc/sysupgrade.conf
+cat > /usr/libexec/aioubus-arp-scan <<'WRAPPER'
+#!/bin/sh
+# arp-scan for the rpcd ACL group "aioubus", which may run this script but
+# not arp-scan itself: arp-scan options such as -W write files as root.
+# Accepts only what aioubus sends: "--version", or
+# "-I <interface> -q -x --retry=<0-10> <IPv4 address>...".
+
+refuse() {
+	echo "aioubus-arp-scan: $1" >&2
+	exit 2
+}
+
+ipv4() {
+	rest="$1."
+	n=0
+	while [ -n "$rest" ]; do
+		case "${rest%%.*}" in
+			[0-9] | [1-9][0-9] | 1[0-9][0-9] | 2[0-4][0-9] | 25[0-5]) ;;
+			*) return 1 ;;
+		esac
+		rest="${rest#*.}"
+		n=$((n + 1))
+	done
+	[ "$n" -eq 4 ]
+}
+
+[ -x /usr/bin/arp-scan ] || {
+	echo "aioubus-arp-scan: /usr/bin/arp-scan is not installed" >&2
+	exit 127
+}
+
+if [ "$#" -eq 1 ] && [ "$1" = --version ]; then
+	exec /usr/bin/arp-scan --version
+fi
+
+[ "$#" -ge 6 ] && [ "$1" = -I ] && [ "$3" = -q ] && [ "$4" = -x ] ||
+	refuse "unsupported arguments"
+iface="$2"
+case "$iface" in
+	[A-Za-z0-9_]*) ;;
+	*) refuse "invalid interface" ;;
+esac
+case "$iface" in
+	*[!A-Za-z0-9_.:@-]*) refuse "invalid interface" ;;
+esac
+[ "${#iface}" -le 15 ] || refuse "invalid interface"
+case "$5" in
+	--retry=[0-9] | --retry=10) retry="${5#--retry=}" ;;
+	*) refuse "invalid retry" ;;
+esac
+shift 5
+for ip in "$@"; do
+	ipv4 "$ip" || refuse "invalid address"
+done
+
+exec /usr/bin/arp-scan -I "$iface" -q -x "--retry=$retry" "$@"
+WRAPPER
+chmod 755 /usr/libexec/aioubus-arp-scan
+for f in /usr/share/rpcd/acl.d/aioubus.json /usr/libexec/aioubus-arp-scan; do
+  grep -qxF "$f" /etc/sysupgrade.conf || echo "$f" >> /etc/sysupgrade.conf
+done
 s=$(uci -q show rpcd | sed -n "s/^rpcd\.\([^.]*\)\.username='hass'$/\1/p" | head -n 1)
 [ -n "$s" ] || { s=aioubus; uci set rpcd."$s"=login; uci set rpcd."$s".username=hass; uci set rpcd."$s".password='$p$hass'; }
 uci -q get rpcd."$s".read | grep -qw aioubus || uci add_list rpcd."$s".read=aioubus
@@ -673,7 +738,10 @@ What the block does:
   in over SSH or forward ports: dropbear rejects users whose shell is not
   in `/etc/shells`;
 - installs the ACL group `aioubus` in `/usr/share/rpcd/acl.d/aioubus.json`
-  and lists that file in `/etc/sysupgrade.conf`;
+  and the wrapper `/usr/libexec/aioubus-arp-scan`, and lists both in
+  `/etc/sysupgrade.conf`. The group may run the wrapper, not arp-scan:
+  arp-scan options such as `-W <file>` write files as root, and the wrapper
+  passes on only the arguments `arp_scan()` sends;
 - creates the rpcd login `hass` with the password `$p$hass`, meaning "check
   `/etc/shadow`". `passwd` stores a salted SHA-256 hash there. (A hash
   from `uhttpd -m` would be MD5-crypt with an empty salt.) An existing
@@ -682,7 +750,10 @@ What the block does:
 - reloads rpcd. A reload loads the new ACL and keeps existing sessions,
   unlike a restart, which logs out everyone, LuCI included.
 
-The block is idempotent and never touches root. The package
+The block is idempotent and never touches root. **If you ran it from
+aioubus 0.6.0, run it again**: that version's ACL let the account run
+`/usr/bin/arp-scan` with any arguments, and so overwrite files as root; it
+also granted `uci get wireless`, which returns the Wi-Fi keys. The package
 [`openwrt/rpcd-acl-aioubus`](openwrt/README.md) does the same with
 `apk add`, but it is not in an OpenWrt feed yet.
 
@@ -702,10 +773,10 @@ The ACL on its own, as installed by the block:
 				"uci": [ "get" ],
 				"file": [ "read", "exec" ]
 			},
-			"uci": [ "dhcp", "wireless", "firewall" ],
+			"uci": [ "dhcp", "firewall" ],
 			"file": {
 				"/tmp/dhcp.leases": [ "read" ],
-				"/usr/bin/arp-scan": [ "exec" ],
+				"/usr/libexec/aioubus-arp-scan": [ "exec" ],
 				"/sbin/ip -4 neigh show": [ "exec" ]
 			}
 		}
@@ -722,11 +793,18 @@ How the ACL works:
   change dnsmasq's `leasefile`, grant that path instead. rpcd matches an
   `exec` entry against the **whole command line**: an entry with arguments
   (`/sbin/ip -4 neigh show`) allows exactly that command line, and an entry
-  without arguments (`/usr/bin/arp-scan`) allows any arguments.
+  without arguments allows any arguments. That is why the ACL grants the
+  wrapper `/usr/libexec/aioubus-arp-scan`, which checks its arguments, and
+  not `/usr/bin/arp-scan`.
 - Every entry is a glob pattern: `hostapd.*`, or `/sbin/ip -[46] neigh show`
   in LuCI's own ACL. `SessionInfo.acls` returns the patterns as granted.
 - ubus `list` shows every object and method, including ones the ACL does
   not allow. It tells you what is installed, not what you may call.
+- `uci` `wireless` is deliberately missing: that config holds the Wi-Fi
+  keys, and aioubus does not read it. `luci-rpc getWirelessDevices`, which
+  `get_presence()` needs to find the AP interfaces, still returns each
+  interface's configuration, keys included: treat the account's password
+  like the Wi-Fi password.
 - `uci` `network` is deliberately missing: that config can contain PPPoE
   credentials. Without it, `list_lan_interfaces()` takes the WAN device from
   `board.json`; add `network` if your WAN is not described there (e.g. a

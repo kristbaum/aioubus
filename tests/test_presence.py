@@ -4,7 +4,7 @@ import json
 
 import pytest
 from conftest import body, derived, result, rpc_error
-from router_fake import ANNA, NOHOST, PI, WIFI_MAC, Router
+from router_fake import ANNA, ARP_SCAN, NOHOST, PI, WIFI_MAC, Router
 
 from aioubus import (
     Neighbor,
@@ -45,7 +45,7 @@ async def test_presence_all_sources(client: UbusClient, router: Router) -> None:
     }
     # STALE (3a:2f:…), FAILED and the REACHABLE gateway on WAN eth1 are not present.
 
-    (scan,) = router.args_for("file", "exec", "/usr/bin/arp-scan")
+    (scan,) = router.args_for("file", "exec", ARP_SCAN)
     assert scan["params"][:5] == ["-I", "br-lan", "-q", "-x", "--retry=2"]
     # Candidates from hints, leases and neighbours on br-lan; never the
     # router's own .1, nothing on eth0 (only the router's own address there).
@@ -67,7 +67,7 @@ async def test_presence_wifi_clients_are_not_probed(client: UbusClient, router: 
 
     clients = (await client.get_presence()).clients
 
-    (scan,) = router.args_for("file", "exec", "/usr/bin/arp-scan")
+    (scan,) = router.args_for("file", "exec", ARP_SCAN)
     assert "192.168.77.240" not in scan["params"]
     assert "192.168.77.4" not in scan["params"]
     # Still present (Wi-Fi), with its IP from the lease; and the canned
@@ -78,7 +78,7 @@ async def test_presence_wifi_clients_are_not_probed(client: UbusClient, router: 
 
 
 async def test_presence_arp_scan_not_installed(client: UbusClient, router: Router) -> None:
-    router.replies["file", "exec", "/usr/bin/arp-scan"] = derived("file_exec_not_installed")
+    router.no_arp_scan()
 
     result_ = await client.get_presence()
 
@@ -88,12 +88,12 @@ async def test_presence_arp_scan_not_installed(client: UbusClient, router: Route
 
 
 async def test_presence_arp_scan_denied(client: UbusClient, router: Router) -> None:
-    router.replies["file", "exec", "/usr/bin/arp-scan"] = derived("file_exec_denied")
+    router.replies["file", "exec", ARP_SCAN] = derived("file_exec_denied")
     assert not (await client.get_presence()).arp_scan_available
 
 
 async def test_presence_arp_scan_fails_on_one_device(client: UbusClient, router: Router) -> None:
-    router.replies["file", "exec", "/usr/bin/arp-scan"] = derived("file_exec_failed")
+    router.replies["file", "exec", ARP_SCAN] = derived("file_exec_failed")
 
     result_ = await client.get_presence()
 
@@ -155,7 +155,7 @@ async def test_presence_iwinfo_and_hostapd_unreadable(client: UbusClient, router
 
 async def test_presence_neighbor_only(client: UbusClient, router: Router) -> None:
     router.replies["luci-rpc", "getWirelessDevices"] = result(4)
-    router.replies["file", "exec", "/usr/bin/arp-scan"] = derived("file_exec_not_installed")
+    router.no_arp_scan()
     router.replies["luci-rpc", "getHostHints"] = result(4)
     router.replies["luci-rpc", "getDHCPLeases"] = result(0, {"dhcp_leases": [{"bogus": 1}]})
     # Neither hints nor leases: names come from the dnsmasq lease file.
@@ -205,21 +205,19 @@ async def test_presence_no_candidates_probes_arp_scan(client: UbusClient, router
     router.replies["luci-rpc", "getHostHints"] = result(0, {})
     router.replies["luci-rpc", "getDHCPLeases"] = result(0, {})
     router.replies["file", "exec", "/sbin/ip"] = derived("file_exec_no_output")
-    router.replies["file", "exec", "/usr/bin/arp-scan"] = result(
-        0, {"code": 0, "stdout": "arp-scan 1.10.0\n"}
-    )
+    router.replies["file", "exec", ARP_SCAN] = result(0, {"code": 0, "stdout": "arp-scan 1.10.0\n"})
 
     result_ = await client.get_presence()
 
     assert result_.arp_scan_available
-    assert router.args_for("file", "exec", "/usr/bin/arp-scan") == [
-        {"command": "/usr/bin/arp-scan", "params": ["--version"]}
+    assert router.args_for("file", "exec", ARP_SCAN) == [
+        {"command": ARP_SCAN, "params": ["--version"]}
     ]
     assert set(result_.clients) == {WIFI_MAC}
 
-    router.replies["file", "exec", "/usr/bin/arp-scan"] = derived("file_exec_not_installed")
+    router.no_arp_scan()
     assert not (await client.get_presence()).arp_scan_available
-    router.replies["file", "exec", "/usr/bin/arp-scan"] = derived("file_exec_denied")
+    router.replies["file", "exec", ARP_SCAN] = derived("file_exec_denied")
     assert not (await client.get_presence()).arp_scan_available
 
 
@@ -230,7 +228,7 @@ async def test_presence_without_network_devices(client: UbusClient, router: Rout
 
     # No LAN devices known: nothing to scan, neighbours cannot be placed.
     assert set(result_.clients) == {WIFI_MAC}
-    assert router.args_for("file", "exec", "/usr/bin/arp-scan")[0]["params"] == ["--version"]
+    assert router.args_for("file", "exec", ARP_SCAN)[0]["params"] == ["--version"]
 
 
 async def test_presence_ignores_malformed_optional_source(
@@ -259,7 +257,7 @@ async def test_presence_raises_connection_error(client: UbusClient, router: Rout
 async def test_presence_raises_connection_error_from_scan(
     client: UbusClient, router: Router
 ) -> None:
-    router.replies["file", "exec", "/usr/bin/arp-scan"] = result(7)
+    router.replies["file", "exec", ARP_SCAN] = result(7)
     with pytest.raises(UbusConnectionError):
         await client.get_presence()
 

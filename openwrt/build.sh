@@ -28,13 +28,15 @@ docker run --rm -i -v "$HERE/$PKG:/src:ro" "$SDK_IMAGE" sh -euc '
     echo "$dump"
     for want in "arch: noarch" "license: GPL-3.0-or-later" \
         "rpcd-mod-luci" "rpcd-mod-iwinfo" "rpcd-mod-file" "arp-scan" \
-        "aioubus.json" "90-'"$PKG"'"; do
+        "aioubus.json" "aioubus-arp-scan" "90-'"$PKG"'"; do
       echo "$dump" | grep -q -- "$want" || { echo "missing in package: $want"; exit 1; }
     done
     mkdir /tmp/x
     staging_dir/host/bin/apk extract --allow-untrusted --destination /tmp/x "$apk_file"
     cmp /tmp/x/usr/share/rpcd/acl.d/aioubus.json /src/files/aioubus.json
     cmp /tmp/x/etc/uci-defaults/90-'"$PKG"' /src/files/'"$PKG"'.defaults
+    cmp /tmp/x/usr/libexec/aioubus-arp-scan /src/files/aioubus-arp-scan
+    test -x /tmp/x/usr/libexec/aioubus-arp-scan
     test -x /tmp/x/etc/uci-defaults/90-'"$PKG"'
     echo "package OK: $apk_file"
   } >&2

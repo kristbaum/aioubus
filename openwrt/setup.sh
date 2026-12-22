@@ -22,18 +22,77 @@ cat > /usr/share/rpcd/acl.d/aioubus.json <<'ACL'
 				"uci": [ "get" ],
 				"file": [ "read", "exec" ]
 			},
-			"uci": [ "dhcp", "wireless", "firewall" ],
+			"uci": [ "dhcp", "firewall" ],
 			"file": {
 				"/tmp/dhcp.leases": [ "read" ],
-				"/usr/bin/arp-scan": [ "exec" ],
+				"/usr/libexec/aioubus-arp-scan": [ "exec" ],
 				"/sbin/ip -4 neigh show": [ "exec" ]
 			}
 		}
 	}
 }
 ACL
-grep -qxF /usr/share/rpcd/acl.d/aioubus.json /etc/sysupgrade.conf ||
-  echo /usr/share/rpcd/acl.d/aioubus.json >> /etc/sysupgrade.conf
+cat > /usr/libexec/aioubus-arp-scan <<'WRAPPER'
+#!/bin/sh
+# arp-scan for the rpcd ACL group "aioubus", which may run this script but
+# not arp-scan itself: arp-scan options such as -W write files as root.
+# Accepts only what aioubus sends: "--version", or
+# "-I <interface> -q -x --retry=<0-10> <IPv4 address>...".
+
+refuse() {
+	echo "aioubus-arp-scan: $1" >&2
+	exit 2
+}
+
+ipv4() {
+	rest="$1."
+	n=0
+	while [ -n "$rest" ]; do
+		case "${rest%%.*}" in
+			[0-9] | [1-9][0-9] | 1[0-9][0-9] | 2[0-4][0-9] | 25[0-5]) ;;
+			*) return 1 ;;
+		esac
+		rest="${rest#*.}"
+		n=$((n + 1))
+	done
+	[ "$n" -eq 4 ]
+}
+
+[ -x /usr/bin/arp-scan ] || {
+	echo "aioubus-arp-scan: /usr/bin/arp-scan is not installed" >&2
+	exit 127
+}
+
+if [ "$#" -eq 1 ] && [ "$1" = --version ]; then
+	exec /usr/bin/arp-scan --version
+fi
+
+[ "$#" -ge 6 ] && [ "$1" = -I ] && [ "$3" = -q ] && [ "$4" = -x ] ||
+	refuse "unsupported arguments"
+iface="$2"
+case "$iface" in
+	[A-Za-z0-9_]*) ;;
+	*) refuse "invalid interface" ;;
+esac
+case "$iface" in
+	*[!A-Za-z0-9_.:@-]*) refuse "invalid interface" ;;
+esac
+[ "${#iface}" -le 15 ] || refuse "invalid interface"
+case "$5" in
+	--retry=[0-9] | --retry=10) retry="${5#--retry=}" ;;
+	*) refuse "invalid retry" ;;
+esac
+shift 5
+for ip in "$@"; do
+	ipv4 "$ip" || refuse "invalid address"
+done
+
+exec /usr/bin/arp-scan -I "$iface" -q -x "--retry=$retry" "$@"
+WRAPPER
+chmod 755 /usr/libexec/aioubus-arp-scan
+for f in /usr/share/rpcd/acl.d/aioubus.json /usr/libexec/aioubus-arp-scan; do
+  grep -qxF "$f" /etc/sysupgrade.conf || echo "$f" >> /etc/sysupgrade.conf
+done
 s=$(uci -q show rpcd | sed -n "s/^rpcd\.\([^.]*\)\.username='hass'$/\1/p" | head -n 1)
 [ -n "$s" ] || { s=aioubus; uci set rpcd."$s"=login; uci set rpcd."$s".username=hass; uci set rpcd."$s".password='$p$hass'; }
 uci -q get rpcd."$s".read | grep -qw aioubus || uci add_list rpcd."$s".read=aioubus

@@ -14,6 +14,9 @@ WIFI_MAC = "02:5a:3c:b2:00:02"
 ANNA = "02:42:c0:a8:4d:11"
 NOHOST = "02:42:c0:a8:4d:12"
 PI = "b8:27:eb:12:ab:cd"
+ARP_SCAN = "/usr/libexec/aioubus-arp-scan"
+"""The wrapper the default fake router has; ``/usr/bin/arp-scan`` is denied."""
+ARP_SCAN_BINARY = "/usr/bin/arp-scan"
 
 type Key = tuple[str, ...]
 
@@ -33,7 +36,8 @@ class Router:
             ("uci", "get", "firewall"): derived("uci_get_firewall_zone"),
             ("iwinfo", "assoclist", "phy0-ap0"): derived("iwinfo_assoclist"),
             ("file", "exec", "/sbin/ip"): derived("file_exec_ip_neigh"),
-            ("file", "exec", "/usr/bin/arp-scan"): derived("file_exec_arp_scan"),
+            ("file", "exec", ARP_SCAN): derived("file_exec_arp_scan"),
+            ("file", "exec", ARP_SCAN_BINARY): derived("file_exec_denied"),
             ("list",): body("list_all", HWSIM),
             ("hostapd.phy0-ap0", "get_clients"): body("hostapd_get_clients_phy0-ap0", HWSIM),
         }
@@ -52,6 +56,11 @@ class Router:
             key = (obj, proc, args.get("command") or args["path"])
         self.calls.append((key, args))
         return self.replies[key]
+
+    def no_arp_scan(self) -> None:
+        """Neither the wrapper nor arp-scan is installed (status 4 for both)."""
+        self.replies["file", "exec", ARP_SCAN] = derived("file_exec_not_installed")
+        self.replies["file", "exec", ARP_SCAN_BINARY] = derived("file_exec_not_installed")
 
     def args_for(self, *key: str) -> list[dict[str, Any]]:
         return [args for k, args in self.calls if k == key]

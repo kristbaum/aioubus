@@ -92,6 +92,14 @@ _EXPIRY_MARGIN = 5.0
 _ACL_REFRESH = 600.0
 
 ARP_SCAN_COMMAND = "/usr/bin/arp-scan"
+# Runs arp-scan with only the arguments arp_scan() sends (openwrt/setup.sh and
+# rpcd-acl-aioubus install it). An ACL entry for arp-scan itself would allow
+# any arguments, -W <file> included, which writes files as root.
+ARP_SCAN_WRAPPER = "/usr/libexec/aioubus-arp-scan"
+# Tried in this order; the first that runs is used until the next login.
+_ARP_SCAN_COMMANDS = (ARP_SCAN_WRAPPER, ARP_SCAN_COMMAND)
+# The wrapper's exit code when /usr/bin/arp-scan is missing.
+_WRAPPER_NO_ARP_SCAN = 127
 IP_COMMAND = "/sbin/ip"
 # The exact argument list: rpcd matches `file exec` ACL entries that carry
 # arguments against the whole command line, and root's LuCI ACL has this one.
@@ -107,6 +115,15 @@ _IFNAME_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.:@-]{0,14}")
 def _stderr_excerpt(stderr: str) -> str:
     line = stderr.strip().partition("\n")[0]
     return line[:_STDERR_EXCERPT] or "no stderr"
+
+
+def _checked_stdout(command: str, result: ExecResult) -> str:
+    """``result``'s stdout; :class:`UbusCallError` if ``command`` failed."""
+    if result.code != 0:
+        raise UbusCallError(
+            f"{command} exited with code {result.code}: {_stderr_excerpt(result.stderr)}"
+        )
+    return result.stdout
 
 
 class _SessionRejectedError(Exception):
@@ -200,6 +217,7 @@ class UbusClient:
         self._acl: SessionAcl | None = None
         self._login_at = 0.0
         self._acl_denied_seen = False
+        self._arp_scan_command: str | None = None
         self._idle_timeout = 0.0
         self._expires_at = 0.0
         self._closed = False
@@ -331,6 +349,7 @@ class UbusClient:
         self._acl = SessionAcl(info.acls)
         self._login_at = time.monotonic()
         self._acl_denied_seen = False
+        self._arp_scan_command = None
         self._idle_timeout = float(info.timeout)
         self._expires_at = time.monotonic() + info.expires
         _LOGGER.debug("ubus login succeeded, session timeout %ss", info.timeout)
@@ -632,27 +651,43 @@ class UbusClient:
 
     async def _exec_checked(self, command: str, params: Sequence[str]) -> str:
         """Run ``command``; return stdout, raise :class:`UbusCallError` on failure."""
-        if command == ARP_SCAN_COMMAND:
-            result = await self._exec_arp_scan(params)
-        else:
-            result = await self.file_exec(command, params)
-        if result.code != 0:
-            raise UbusCallError(
-                f"{command} exited with code {result.code}: {_stderr_excerpt(result.stderr)}"
-            )
-        return result.stdout
+        return _checked_stdout(command, await self.file_exec(command, params))
 
-    async def _exec_arp_scan(self, params: Sequence[str]) -> ExecResult:
-        try:
-            return await self.file_exec(ARP_SCAN_COMMAND, params)
-        except UbusNotFoundError as err:
-            # Status 4 means the binary is missing; -32000 (no `file` object)
-            # and METHOD_NOT_FOUND are other UbusNotFoundErrors.
-            if err.status != UbusStatus.NOT_FOUND:
-                raise
+    async def _exec_arp_scan(self, params: Sequence[str]) -> tuple[str, ExecResult]:
+        """Run arp-scan through the wrapper or directly; return the command used too.
+
+        rpcd looks a command up before it checks the ACL, so a missing
+        wrapper is status 4 whatever the ACL says: a missing or denied
+        command means trying the next one. The command that ran last time
+        is tried first. If none runs, the last one's error is raised.
+        """
+        commands = dict.fromkeys((self._arp_scan_command or ARP_SCAN_WRAPPER, *_ARP_SCAN_COMMANDS))
+        failure: UbusError | None = None
+        for command in commands:
+            try:
+                result = await self.file_exec(command, params)
+            except UbusPermissionError as err:
+                failure = err
+                continue
+            except UbusNotFoundError as err:
+                # Status 4 means the command is missing; -32000 (no `file`
+                # object) and METHOD_NOT_FOUND are other UbusNotFoundErrors.
+                if err.status != UbusStatus.NOT_FOUND:
+                    raise
+                failure = err
+                continue
+            if command == ARP_SCAN_WRAPPER and result.code == _WRAPPER_NO_ARP_SCAN:
+                raise UbusArpScanUnavailableError(
+                    f"{ARP_SCAN_COMMAND} is not installed (apk add arp-scan)"
+                )
+            self._arp_scan_command = command
+            return command, result
+        self._arp_scan_command = None
+        if isinstance(failure, UbusNotFoundError):
             raise UbusArpScanUnavailableError(
-                f"{ARP_SCAN_COMMAND} is not installed (apk add arp-scan)", status=err.status
-            ) from err
+                f"{ARP_SCAN_COMMAND} is not installed (apk add arp-scan)", status=failure.status
+            ) from failure
+        raise failure or UbusPermissionError(f"{ARP_SCAN_COMMAND} not allowed")
 
     async def get_ipv4_neighbors(self) -> tuple[Neighbor, ...]:
         """Read the kernel's IPv4 neighbour table (``/sbin/ip -4 neigh show``).
@@ -667,11 +702,13 @@ class UbusClient:
     ) -> dict[str, str]:
         """ARP-probe ``targets`` on ``interface``; return ``{mac: ip}`` of replies.
 
-        Runs ``/usr/bin/arp-scan -I <interface> -q -x --retry=<retry> <ip>…``
-        through ``file exec``, at most 256 targets per call. Requires the
-        ``arp-scan`` package (``apk add arp-scan``) and a ``file`` ACL entry
-        for ``/usr/bin/arp-scan`` without arguments (root's default ACL has
-        one).
+        Runs ``arp-scan -I <interface> -q -x --retry=<retry> <ip>…`` through
+        ``file exec``, at most 256 targets per call: through the wrapper
+        ``/usr/libexec/aioubus-arp-scan`` (``openwrt/setup.sh``,
+        ``rpcd-acl-aioubus``) if the ACL allows it, otherwise
+        ``/usr/bin/arp-scan`` itself. Requires the ``arp-scan`` package
+        (``apk add arp-scan``) and a ``file`` ACL entry with ``exec`` for
+        one of the two.
 
         Raises :class:`ValueError` for an invalid interface name, target or
         ``retry``; :class:`UbusArpScanUnavailableError` if arp-scan is not
@@ -687,7 +724,7 @@ class UbusClient:
         for start in range(0, len(ips), _ARP_SCAN_CHUNK):
             chunk = ips[start : start + _ARP_SCAN_CHUNK]
             params = ["-I", interface, "-q", "-x", f"--retry={retry}", *chunk]
-            stdout = await self._exec_checked(ARP_SCAN_COMMAND, params)
+            stdout = _checked_stdout(*await self._exec_arp_scan(params))
             for mac, ip in parse_arp_scan(stdout).items():
                 replies.setdefault(mac, ip)
         return replies

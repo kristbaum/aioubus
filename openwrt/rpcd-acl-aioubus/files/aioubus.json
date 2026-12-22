@@ -11,10 +11,10 @@
 				"uci": [ "get" ],
 				"file": [ "read", "exec" ]
 			},
-			"uci": [ "dhcp", "wireless", "firewall" ],
+			"uci": [ "dhcp", "firewall" ],
 			"file": {
 				"/tmp/dhcp.leases": [ "read" ],
-				"/usr/bin/arp-scan": [ "exec" ],
+				"/usr/libexec/aioubus-arp-scan": [ "exec" ],
 				"/sbin/ip -4 neigh show": [ "exec" ]
 			}
 		}

@@ -15,6 +15,10 @@ Both create the same three things:
 - the rpcd ACL group `aioubus` in `/usr/share/rpcd/acl.d/aioubus.json`
   (read-only access to what aioubus uses for presence detection; see the
   main README, *Minimal ACL for a non-root account*);
+- the wrapper `/usr/libexec/aioubus-arp-scan`, the only way the group can
+  run arp-scan. It accepts only the arguments aioubus sends; an ACL entry
+  for arp-scan itself would allow any, `-W <file>` included, which writes
+  files as root;
 - a system user `hass` without a shell or password, so it can't log in over
   SSH;
 - an rpcd login `hass` whose password is checked against `/etc/shadow`
@@ -31,7 +35,8 @@ SSH session as root, then run `passwd hass` on its own line. It:
 - installs `rpcd-mod-file`, `rpcd-mod-iwinfo`, `rpcd-mod-luci`,
   `uhttpd-mod-ubus` and `arp-scan`;
 - creates the user `hass` (uid 10001) if it doesn't exist;
-- writes the ACL and adds it to `/etc/sysupgrade.conf`;
+- writes the ACL and the arp-scan wrapper and adds both to
+  `/etc/sysupgrade.conf`;
 - gives an existing `hass` login the `aioubus` group, keeping its password,
   or creates the login;
 - reloads rpcd. Existing sessions, LuCI logins included, stay valid.
@@ -40,13 +45,13 @@ Running it again changes nothing. It never touches root.
 
 ## Package
 
-`rpcd-acl-aioubus` installs the same ACL, the user `hass` and the login. It
+`rpcd-acl-aioubus` installs the same ACL and wrapper, the user `hass` and the login. It
 depends on `rpcd`, `rpcd-mod-file`, `rpcd-mod-iwinfo`, `rpcd-mod-luci` and
 `arp-scan`.
 
 On installation it gives an existing `hass` login the `aioubus` group, or
 creates the login `rpcd.aioubus`, and reloads rpcd. `apk del` removes the
-ACL; the user, the login and the password stay, as with other OpenWrt
+ACL and the wrapper; the user, the login and the password stay, as with other OpenWrt
 packages that create users.
 
 ### Build
@@ -65,7 +70,7 @@ only data files, so the result installs on every target.
 Install a package you built yourself with:
 
 ```bash
-apk add --allow-untrusted ./rpcd-acl-aioubus-0.1.0-r1.apk
+apk add --allow-untrusted ./rpcd-acl-aioubus-0.2.0-r1.apk
 passwd hass
 ```
 
@@ -87,8 +92,8 @@ make package/rpcd-acl-aioubus/compile
 
 ```bash
 apk del rpcd-acl-aioubus                          # package only
-rm -f /usr/share/rpcd/acl.d/aioubus.json          # setup block only
-sed -i '\|/usr/share/rpcd/acl.d/aioubus.json|d' /etc/sysupgrade.conf
+rm -f /usr/share/rpcd/acl.d/aioubus.json /usr/libexec/aioubus-arp-scan  # setup block only
+sed -i '\|/usr/share/rpcd/acl.d/aioubus.json|d; \|/usr/libexec/aioubus-arp-scan|d' /etc/sysupgrade.conf
 s="$(uci show rpcd | sed -n "s/^rpcd\.\([^.]*\)\.username='hass'$/\1/p")"
 [ -n "$s" ] && uci delete "rpcd.$s" && uci commit rpcd
 sed -i '/^hass:/d' /etc/passwd /etc/shadow /etc/group
@@ -105,11 +110,13 @@ openwrt/
     ├── Makefile                       package recipe
     └── files/
         ├── aioubus.json               the ACL
+        ├── aioubus-arp-scan           arp-scan wrapper that checks its arguments
         └── rpcd-acl-aioubus.defaults  uci-defaults: create or extend the login
 ```
 
 `tests/test_openwrt_files.py` checks that the ACL is the same in
-`setup.sh`, in the package and in the main README, and that the main
+`setup.sh`, in the package and in the main README, that the wrapper is the
+same in `setup.sh` and in the package, and that the main
 README quotes `setup.sh` unchanged. The QEMU lab in `real_test/` creates its
 restricted account with `setup.sh` (`lab.sh accounts`) and installs the
 package with `lab.sh package`.
