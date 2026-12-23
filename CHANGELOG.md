@@ -4,29 +4,21 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
-- Redirects are no longer followed blindly. Before, a redirect made the
-  client re-send the login, password included, to any URL the server named.
-  Now only a redirect from `http://` to `https://` on the same host and path
-  is followed (uhttpd's `redirect_https`, on by default with LuCI), and the
-  client stays on HTTPS afterwards. Any other redirect raises
-  `UbusHttpError` naming the target. A TLS error after such a redirect now
-  says that the router redirected to HTTPS. Found on a real router
-  (OpenWrt 25.12.6) where HTTP with certificate verification on failed with
-  a bare certificate error.
-
-- A login whose ACL grants nothing (rpcd answers `"acls": {}`, for example
-  the `hass` login left behind after `apk del rpcd-acl-aioubus`) no longer
-  costs a re-login per call: `get_presence()` skips every call and reports
-  all sources as `acl_denied`. Before, an empty ACL counted as unknown, so
-  each call was sent and rejected with `-32002` (17 logins in two polls on
-  OpenWrt 25.12.6). Only a login reply without `acls` still lets the server
-  decide.
-
+- Redirects: only a redirect from `http://` to `https://` on the same host
+  and path is followed, as uhttpd's `redirect_https` sends (on by default
+  with LuCI). The client then uses HTTPS for every later request. Other
+  redirects raise `UbusHttpError` naming the target, so the login is never
+  re-sent to a URL that wasn't configured. A TLS error after the redirect
+  says that the router redirected to HTTPS.
+- A login whose ACL grants nothing (`"acls": {}`, e.g. the `hass` login left
+  behind after `apk del rpcd-acl-aioubus`) no longer costs a re-login per
+  call: `get_presence()` skips every call and reports each source as
+  `acl_denied`. Only a login reply without `acls` leaves the decision to
+  the server.
 - `list_wifi_ap_interfaces()` returns the `hostapd.*` interfaces when the
-  session's ACL doesn't grant `luci-rpc getWirelessDevices`, as the
-  documented ACL since 0.6.1 doesn't. Before, it raised
-  `UbusPermissionError` and cost a re-login per call with that ACL, so the
-  README's own example failed. `get_presence()` already did this.
+  session's ACL doesn't grant `luci-rpc getWirelessDevices`, which the
+  documented ACL leaves out since 0.6.1. Before, it raised
+  `UbusPermissionError` and cost a re-login per call.
 
 ## 0.6.1 — 2026-12-22
 

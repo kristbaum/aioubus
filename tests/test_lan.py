@@ -93,8 +93,8 @@ async def test_list_wifi_ap_interfaces_without_wireless_grant(
     client: UbusClient, ubus: FakeUbus, router: Router
 ) -> None:
     # The documented ACL leaves getWirelessDevices out (it returns the Wi-Fi
-    # keys): the hostapd objects stand in, and nothing denied is sent. Seen on
-    # OpenWrt 25.12.6, where each call cost a re-login before.
+    # keys): the hostapd objects stand in, and nothing denied is sent (each
+    # rejected call would cost a re-login).
     data = json.loads(login_body())
     data["result"][1]["acls"] = {"ubus": {"iwinfo": ["assoclist"], "hostapd.*": ["get_clients"]}}
     router.replies["session", "login"] = json.dumps(data)

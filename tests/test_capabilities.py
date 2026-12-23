@@ -62,8 +62,8 @@ async def test_presence_without_any_grant_sends_nothing_denied(
     client: UbusClient, ubus: FakeUbus, router: Router
 ) -> None:
     # A login whose ACL groups don't exist (rpcd-acl-aioubus removed, login
-    # kept) gets "acls": {}. Seen on OpenWrt 25.12.6: before, every call was
-    # sent, rejected with -32002 and cost a re-login (17 logins in two polls).
+    # kept) gets "acls": {}. Nothing is granted, so nothing may be sent: each
+    # rejected call (-32002) would cost a re-login.
     router.replies["session", "login"] = login_with_acls({})
 
     for _ in range(2):
