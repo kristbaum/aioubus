@@ -17,3 +17,4 @@ real_test/.lab/
 openwrt/dist/
 # Local notes, not published
 *.local.md
+.env

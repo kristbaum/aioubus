@@ -1,5 +1,6 @@
 """URL building, HTTPS verification, session ownership and secret hygiene."""
 
+import asyncio
 import logging
 import ssl
 from typing import Any
@@ -7,6 +8,7 @@ from typing import Any
 import aiohttp
 import pytest
 import trustme
+from aiohttp import web
 from conftest import (
     PASSWORD,
     TOKEN_1,
@@ -18,7 +20,7 @@ from conftest import (
     start_server,
 )
 
-from aioubus import UbusClient, UbusError, UbusSSLError
+from aioubus import UbusClient, UbusError, UbusHttpError, UbusSSLError
 
 
 @pytest.mark.parametrize(
@@ -176,3 +178,116 @@ async def test_no_secrets_in_logs_reprs_or_errors(
         assert TOKEN_2 not in text
     assert USERNAME in repr(client)
     assert "session.login" in caplog.text
+
+
+async def start_redirector(location: str, status: int = 307) -> tuple[web.AppRunner, int]:
+    """An HTTP server that answers every POST with a redirect to ``location``."""
+    seen: list[bytes] = []
+
+    async def handle(request: web.Request) -> web.Response:
+        seen.append(await request.read())
+        return web.Response(
+            status=status, headers={"Location": location.format(**request.match_info)}
+        )
+
+    app = web.Application()
+    app.router.add_post("/{tail:.*}", handle)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, "127.0.0.1", 0)
+    await site.start()
+    server = site._server
+    assert isinstance(server, asyncio.Server)
+    return runner, server.sockets[0].getsockname()[1]
+
+
+async def test_redirect_to_https_on_same_host_is_followed(server_ssl: ssl.SSLContext) -> None:
+    # uhttpd with redirect_https: HTTP answers 307 to the same URL over HTTPS.
+    fake = FakeUbus("https")
+    fake.respond(login_body())
+    fake.respond(body("system_board"))
+    runner = await start_server(fake, server_ssl)
+    redirector, port = await start_redirector(f"https://127.0.0.1:{fake.port}/ubus")
+    try:
+        async with UbusClient("127.0.0.1", "u", "p", port=port, verify_ssl=False) as client:
+            await client.get_system_board()
+            assert client.url == f"https://127.0.0.1:{fake.port}/ubus"
+        assert len(fake.requests) == 2  # login re-sent over HTTPS, then the call directly
+    finally:
+        await redirector.cleanup()
+        await runner.cleanup()
+
+
+async def test_redirect_to_https_with_verification_names_the_redirect(
+    server_ssl: ssl.SSLContext,
+) -> None:
+    fake = FakeUbus("https")
+    runner = await start_server(fake, server_ssl)
+    redirector, port = await start_redirector(f"https://127.0.0.1:{fake.port}/ubus")
+    try:
+        async with UbusClient("127.0.0.1", "u", "p", port=port) as client:
+            with pytest.raises(
+                UbusSSLError, match=r"redirects http://127\.0\.0\.1:\d+/ubus to HTTPS"
+            ):
+                await client.login()
+        assert fake.requests == []
+    finally:
+        await redirector.cleanup()
+        await runner.cleanup()
+
+
+@pytest.mark.parametrize(
+    "location",
+    [
+        "https://198.51.100.7/ubus",  # another host
+        "http://127.0.0.1:1/ubus",  # not HTTPS
+        "https://127.0.0.1:1/other",  # another path
+        "https://127.0.0.1:1/ubus?x=1",
+        "",
+    ],
+)
+async def test_other_redirects_are_not_followed(location: str) -> None:
+    redirector, port = await start_redirector(location, status=302)
+    try:
+        async with UbusClient("127.0.0.1", "u", "p", port=port) as client:
+            with pytest.raises(UbusHttpError, match="not followed") as err:
+                await client.login()
+            assert err.value.http_status == 302
+            assert client.url == f"http://127.0.0.1:{port}/ubus"
+    finally:
+        await redirector.cleanup()
+
+
+async def test_malformed_redirect_is_not_followed() -> None:
+    redirector, port = await start_redirector("https://127.0.0.1:{tail}/ubus")
+    try:
+        async with UbusClient("127.0.0.1", "u", "p", port=port) as client:
+            with pytest.raises(UbusHttpError, match="not followed"):
+                await client.login()
+    finally:
+        await redirector.cleanup()
+
+
+async def test_https_redirecting_again_is_not_followed(server_ssl: ssl.SSLContext) -> None:
+    # Only HTTP -> HTTPS is followed, so a redirect chain ends after one step.
+    async def bounce(request: web.Request) -> web.Response:
+        return web.Response(status=307, headers={"Location": "https://127.0.0.1:1/ubus"})
+
+    app = web.Application()
+    app.router.add_post("/ubus", bounce)
+    tls = web.AppRunner(app)
+    await tls.setup()
+    site = web.TCPSite(tls, "127.0.0.1", 0, ssl_context=server_ssl)
+    await site.start()
+    server = site._server
+    assert isinstance(server, asyncio.Server)
+    https_port = server.sockets[0].getsockname()[1]
+    http, http_port = await start_redirector(f"https://127.0.0.1:{https_port}/ubus")
+    try:
+        async with UbusClient("127.0.0.1", "u", "p", port=http_port, verify_ssl=False) as client:
+            with pytest.raises(UbusHttpError, match="not followed"):
+                await client.login()
+            assert client.url == f"https://127.0.0.1:{https_port}/ubus"
+    finally:
+        await http.cleanup()
+        await tls.cleanup()

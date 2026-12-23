@@ -144,6 +144,16 @@ async with UbusClient("192.168.1.1", "root", "password") as scoped:
 `client.url` is the endpoint URL, and `client.logged_in` tells whether the
 client holds a session that it believes to be valid.
 
+Redirects: routers with LuCI usually answer HTTP with a redirect to HTTPS
+(uhttpd's `redirect_https`). The client follows that one redirect, from
+`http://` to `https://` on the same host and path, and uses HTTPS from then
+on (`client.url` changes). `verify_ssl` still applies, so with OpenWrt's
+self-signed certificate this works only with `verify_ssl=False`; otherwise
+`UbusSSLError` says that the router redirected to HTTPS. Any other redirect
+(another host or path, or back to HTTP) is not followed, so the login is
+never re-sent to a URL you didn't configure: `UbusHttpError` names the
+target.
+
 ## Sessions and expiry
 
 You do not need to log in explicitly: the first call does it.
@@ -346,6 +356,9 @@ that distinction is not made, to keep the poll at one round of requests.
 root's default ACL allows it, and it reports per-station inactivity.
 `list_wifi_ap_interfaces()` returns the AP interfaces of enabled radios that
 are up (from `getWirelessDevices`), or `()` on a device without wireless.
+With the documented ACL, which leaves `getWirelessDevices` out because it
+returns the Wi-Fi keys, it returns the interfaces of the `hostapd.*` objects
+instead, without sending the denied call.
 
 ```python
 for iface in await client.list_wifi_ap_interfaces():  # e.g. ('phy0-ap0',)

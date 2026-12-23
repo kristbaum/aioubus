@@ -52,8 +52,43 @@ def test_session_acl_matching() -> None:
     assert not acl.allows("hostapd.phy0-ap0", "del_client")
     assert acl.allows("luci-rpc", "getHostHints")
     assert not acl.allows("iwinfo", "assoclist")
-    # Without a ubus scope there is nothing to go by: let the server decide.
-    assert SessionAcl({}).allows("iwinfo", "assoclist")
+    # A reported ACL without a ubus scope grants nothing ("acls": {} from rpcd).
+    assert not SessionAcl({}).allows("iwinfo", "assoclist")
+    # No ACL in the login reply at all: nothing to go by, let the server decide.
+    assert SessionAcl({}, reported=False).allows("iwinfo", "assoclist")
+
+
+async def test_presence_without_any_grant_sends_nothing_denied(
+    client: UbusClient, ubus: FakeUbus, router: Router
+) -> None:
+    # A login whose ACL groups don't exist (rpcd-acl-aioubus removed, login
+    # kept) gets "acls": {}. Seen on OpenWrt 25.12.6: before, every call was
+    # sent, rejected with -32002 and cost a re-login (17 logins in two polls).
+    router.replies["session", "login"] = login_with_acls({})
+
+    for _ in range(2):
+        result_ = await client.get_presence()
+
+    logins = [
+        r for r in ubus.requests if r.get("params", [None, None])[1:3] == ["session", "login"]
+    ]
+    assert len(logins) == 1
+    assert not result_.clients
+    assert all(s.reason is CapabilityReason.ACL_DENIED for s in result_.status.sources.values()), (
+        result_.status
+    )
+
+
+async def test_login_without_acls_lets_the_server_decide(
+    client: UbusClient, ubus: FakeUbus, router: Router
+) -> None:
+    data = json.loads(login_body())
+    del data["result"][1]["acls"]
+    router.replies["session", "login"] = json.dumps(data)
+
+    status = (await client.get_presence()).status
+
+    assert status.sources[PresenceSource.NEIGHBOR].reason is CapabilityReason.OK
 
 
 async def test_presence_old_docs_acl_skips_denied_calls(

@@ -80,6 +80,8 @@ from .models import (
 
 _LOGGER = logging.getLogger(__name__)
 
+_REDIRECTS = frozenset({301, 302, 303, 307, 308})
+
 # JSON-RPC errors uhttpd/nginx return when the session is unknown or lacks
 # access. An expired or reboot-invalidated session looks exactly like this.
 _SESSION_REJECTED = frozenset({JsonRpcError.ACCESS_DENIED, JsonRpcError.SESSION_NOT_FOUND})
@@ -203,6 +205,7 @@ class UbusClient:
         if not path.startswith("/"):
             path = f"/{path}"
         self._url = URL.build(scheme=scheme, host=host, port=port, path=path)
+        self._redirected_from: str | None = None
         self._username = username
         self._password = password
         self._session = session
@@ -227,7 +230,7 @@ class UbusClient:
 
     @property
     def url(self) -> str:
-        """The endpoint URL."""
+        """The endpoint URL; HTTPS after the router redirected HTTP to it."""
         return str(self._url)
 
     @property
@@ -270,25 +273,69 @@ class UbusClient:
             request["params"] = params
         _LOGGER.debug("ubus request: %s", context)
         try:
+            body = await self._send(request, context)
+        except TimeoutError as err:
+            raise UbusTimeoutError(f"{context}: timed out talking to {self._url}") from err
+        except aiohttp.ClientSSLError as err:
+            hint = ""
+            if self._redirected_from is not None:
+                hint = (
+                    f" (the router redirects {self._redirected_from} to HTTPS; use HTTPS,"
+                    " and turn off certificate verification for a self-signed certificate)"
+                )
+            raise UbusSSLError(f"{context}: TLS error talking to {self._url}{hint}: {err}") from err
+        except aiohttp.ClientError as err:
+            raise UbusConnectionError(f"{context}: cannot reach {self._url}: {err}") from err
+        return _parse_envelope(body, context)
+
+    async def _send(self, request: JsonObject, context: str) -> bytes:
+        """POST one request; follow only a redirect to HTTPS on the same host.
+
+        Redirects are not followed blindly: that would re-send the login,
+        password included, to whatever URL the server names. OpenWrt's
+        uhttpd with ``redirect_https`` answers HTTP with ``307`` to the same
+        URL over HTTPS; the client adopts that URL for every later request.
+        """
+        while True:  # at most once more: after HTTP -> HTTPS nothing else is followed
             async with self._http().post(
                 self._url,
                 json=request,
                 ssl=self._ssl,
                 timeout=self._timeout,
+                allow_redirects=False,
             ) as resp:
+                if resp.status in _REDIRECTS:
+                    location = resp.headers.get("Location", "")
+                    try:
+                        target: URL | None = self._url.join(URL(location))
+                    except ValueError:
+                        target = None
+                    if target is None or not self._may_follow(target):
+                        raise UbusHttpError(
+                            f"{context}: {self._url} redirects to {target or location!r},"
+                            " not followed; connect to that URL directly",
+                            http_status=resp.status,
+                        )
+                    _LOGGER.info("%s redirects to %s; using HTTPS from now on", self._url, target)
+                    self._redirected_from = str(self._url)
+                    self._url = target
+                    continue
                 if resp.status >= 300:  # noqa: PLR2004
                     raise UbusHttpError(
                         f"{context}: HTTP {resp.status} from {self._url}",
                         http_status=resp.status,
                     )
-                body = await resp.read()
-        except TimeoutError as err:
-            raise UbusTimeoutError(f"{context}: timed out talking to {self._url}") from err
-        except aiohttp.ClientSSLError as err:
-            raise UbusSSLError(f"{context}: TLS error talking to {self._url}: {err}") from err
-        except aiohttp.ClientError as err:
-            raise UbusConnectionError(f"{context}: cannot reach {self._url}: {err}") from err
-        return _parse_envelope(body, context)
+                return await resp.read()
+
+    def _may_follow(self, target: URL) -> bool:
+        current = self._url
+        return (
+            current.scheme == "http"
+            and target.scheme == "https"
+            and target.host == current.host
+            and target.path == current.path
+            and not target.query_string
+        )
 
     async def _call_with_sid(
         self, sid: str, obj: str, procedure: str, args: Mapping[str, object]
@@ -346,7 +393,7 @@ class UbusClient:
         info = SessionInfo.from_json(payload)
         self._token = token
         self._token_generation += 1
-        self._acl = SessionAcl(info.acls)
+        self._acl = SessionAcl(info.acls, reported="acls" in payload)
         self._login_at = time.monotonic()
         self._acl_denied_seen = False
         self._arp_scan_command = None
@@ -623,8 +670,14 @@ class UbusClient:
 
         Based on ``luci-rpc getWirelessDevices``. Returns ``()`` on a device
         without wireless. Raises :class:`UbusObjectNotFoundError` if
-        ``rpcd-mod-luci`` is missing.
+        ``rpcd-mod-luci`` is missing. If the session's ACL doesn't grant
+        ``getWirelessDevices`` (the documented ACL leaves it out: it returns
+        the Wi-Fi keys), returns the interfaces of the ``hostapd.*`` objects
+        instead, without sending the denied call.
         """
+        await self._ensure_token()
+        if self._acl is not None and not self._acl.allows("luci-rpc", "getWirelessDevices"):
+            return await self.list_hostapd_interfaces()
         try:
             radios = await self.get_wireless_devices()
         except UbusObjectNotFoundError:

@@ -18,13 +18,22 @@ from fnmatch import fnmatchcase
 class SessionAcl:
     """Answers "may this session call ``obj.procedure``?"."""
 
-    def __init__(self, acls: Mapping[str, Mapping[str, tuple[str, ...]]]) -> None:
-        self._ubus = acls.get("ubus")
+    def __init__(
+        self, acls: Mapping[str, Mapping[str, tuple[str, ...]]], *, reported: bool = True
+    ) -> None:
+        """Keep the ubus scope; ``reported`` says the login reply had ``acls``.
+
+        rpcd always sends one; a session without any ubus grant (a login whose
+        ACL groups don't exist, e.g. after removing the package that installed
+        them) gets ``"acls": {}``. Only a reply without ``acls`` leaves the
+        ACL unknown.
+        """
+        self._ubus = acls.get("ubus", {} if reported else None)
 
     def allows(self, obj: str, procedure: str) -> bool:
         """Return ``False`` only if the ACL is known and grants no matching entry."""
         if self._ubus is None:
-            # No ubus scope reported: do not guess, let the server decide.
+            # No ACL reported: do not guess, let the server decide.
             return True
         return any(
             fnmatchcase(obj, obj_pattern)

@@ -45,6 +45,10 @@ class Expect:
     with that hostname). Hosts in neither ``lan`` nor ``fixed`` are IPv6 only."""
     arp_scan: bool = False
     """``arp-scan`` is installed."""
+    stock_root: bool = False
+    """Root has only the router's own ACL groups, not ``aioubus`` (no setup block
+    or package installed): no ``file.read`` of the lease file and no ``hostapd.*
+    get_clients``. In the lab root has every group, ``aioubus`` included."""
 
     def ipv6_mode(self, mac: str) -> tuple[str, str]:
         """``(mode, DHCPv6 name)`` of a host; the name is empty unless sent."""
@@ -121,6 +125,7 @@ async def uci_missing(lab: Lab) -> None:
 
 
 async def dnsmasq_or_odhcpd(lab: Lab) -> None:
+    need(not lab.expect.stock_root, "lease file access for root (stock ACL)")
     try:
         await lab.client.get_dnsmasq_leases()
     except UbusNotFoundError:
@@ -134,8 +139,9 @@ async def wireless_or_not_found(lab: Lab) -> None:
         radios = await lab.client.get_wireless_devices()
     except UbusNotFoundError:
         return
-    for iface in await lab.client.list_hostapd_interfaces():
-        await lab.client.get_hostapd_clients(iface)
+    if not lab.expect.stock_root:  # hostapd get_clients needs the aioubus group
+        for iface in await lab.client.list_hostapd_interfaces():
+            await lab.client.get_hostapd_clients(iface)
     assert radios is not None
 
 
@@ -148,6 +154,8 @@ async def lan_hosts_visible(lab: Lab) -> None:
         assert hints[mac].ipv4_addresses, mac
         assert_hint_name(hints[mac], lab.expect.names(mac, name))
 
+    if lab.expect.stock_root:  # the lease file needs the aioubus group
+        return
     leases = {lease.mac: lease for lease in await lab.client.get_dnsmasq_leases()}
     assert expect.keys() <= leases.keys()
     for mac, name in expect.items():
@@ -165,18 +173,23 @@ async def fixed_ip_hosts_visible(lab: Lab) -> None:
         assert hints[mac].ipv4_addresses, mac
         assert_hint_name(hints[mac], lab.expect.names(mac, name))
 
-    leases = {lease.mac for lease in await lab.client.get_dnsmasq_leases()}
+    if lab.expect.stock_root:  # no lease file: the DHCP leases from luci-rpc
+        dhcp = await lab.client.get_dhcp_leases(family=4)
+        leases = {lease.mac for lease in dhcp}
+    else:
+        leases = {lease.mac for lease in await lab.client.get_dnsmasq_leases()}
     assert not expect.keys() & leases
 
 
 async def wifi_stations_associated(lab: Lab) -> None:
     need(lab.expect.wifi, "Wi-Fi stations")
+    need(not lab.expect.stock_root, "hostapd get_clients for root (stock ACL)")
     interfaces = await lab.client.list_hostapd_interfaces()
     assert interfaces
     stations: dict[str, HostapdClient] = {}
     for iface in interfaces:
         result = await lab.client.get_hostapd_clients(iface)
-        assert result.frequency == 2412  # lab AP: 2.4 GHz, channel 1
+        assert result.frequency  # the lab AP is on 2412 MHz; real ones on any channel
         stations.update(result.clients)
     assert lab.expect.wifi.keys() <= stations.keys()
     for mac in lab.expect.wifi:
@@ -187,11 +200,13 @@ async def wifi_stations_associated(lab: Lab) -> None:
 
 
 async def wifi_and_neighbors(lab: Lab) -> None:
+    authorized: set[str] = set()
     for iface in await lab.client.list_wifi_ap_interfaces():
         stations = await lab.client.get_iwinfo_assoclist(iface)
         assert all(s.mac == s.mac.lower() for s in stations)
-        if lab.expect.wifi:
-            assert lab.expect.wifi.keys() <= {s.mac for s in stations if s.authorized}
+        authorized |= {s.mac for s in stations if s.authorized}
+    # A station is on one of the AP interfaces (2.4 or 5 GHz), not on each.
+    assert lab.expect.wifi.keys() <= authorized
     neighbors = await lab.client.get_ipv4_neighbors()
     assert all(n.mac is None or n.mac == n.mac.lower() for n in neighbors)
     assert await lab.client.list_lan_interfaces()

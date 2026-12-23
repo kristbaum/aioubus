@@ -1,10 +1,11 @@
 """Wi-Fi station lists, file exec, arp-scan and LAN interfaces."""
 
 import ipaddress
+import json
 from typing import Any
 
 import pytest
-from conftest import TOKEN_1, FakeUbus, body, derived, result
+from conftest import TOKEN_1, FakeUbus, body, derived, login_body, result
 from router_fake import ANNA, ARP_SCAN, ARP_SCAN_BINARY, NOHOST, PI, WIFI_MAC, Router
 
 from aioubus import (
@@ -86,6 +87,26 @@ async def test_iwinfo_assoclist_malformed(client: UbusClient, router: Router) ->
 async def test_list_wifi_ap_interfaces(client: UbusClient, router: Router) -> None:
     # The hwsim capture has one AP, five stations and two disabled radios.
     assert await client.list_wifi_ap_interfaces() == ("phy0-ap0",)
+
+
+async def test_list_wifi_ap_interfaces_without_wireless_grant(
+    client: UbusClient, ubus: FakeUbus, router: Router
+) -> None:
+    # The documented ACL leaves getWirelessDevices out (it returns the Wi-Fi
+    # keys): the hostapd objects stand in, and nothing denied is sent. Seen on
+    # OpenWrt 25.12.6, where each call cost a re-login before.
+    data = json.loads(login_body())
+    data["result"][1]["acls"] = {"ubus": {"iwinfo": ["assoclist"], "hostapd.*": ["get_clients"]}}
+    router.replies["session", "login"] = json.dumps(data)
+
+    assert await client.list_wifi_ap_interfaces() == ("phy0-ap0",)
+    assert await client.list_wifi_ap_interfaces() == ("phy0-ap0",)
+
+    assert ("luci-rpc", "getWirelessDevices") not in {key[:2] for key, _ in router.calls}
+    logins = [
+        r for r in ubus.requests if r.get("params", [None, None])[1:3] == ["session", "login"]
+    ]
+    assert len(logins) == 1
 
 
 async def test_list_wifi_ap_interfaces_no_wireless(client: UbusClient, router: Router) -> None:

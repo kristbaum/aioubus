@@ -7,7 +7,7 @@
     [AIOUBUS_LIVE_LEGACY_USER=olddocs AIOUBUS_LIVE_LEGACY_PASSWORD=...] \\
     [AIOUBUS_LIVE_EXPECT_LAN=mac=name,... AIOUBUS_LIVE_EXPECT_FIXED=mac=name,...] \\
     [AIOUBUS_LIVE_EXPECT_WIFI=mac=name,...] [AIOUBUS_LIVE_EXPECT_IPV6=mac=mode,...] \\
-    [AIOUBUS_LIVE_EXPECT_ARP_SCAN=1] \\
+    [AIOUBUS_LIVE_EXPECT_ARP_SCAN=1] [AIOUBUS_LIVE_STOCK_ROOT=1] \\
     [AIOUBUS_LIVE_RECORD=tests/fixtures/openwrt-<version>-lab] \\
     pytest -m live
 
@@ -18,7 +18,9 @@ the router must not know a name for that host. ``AIOUBUS_LIVE_EXPECT_IPV6``
 lists LAN hosts with IPv6 by mode (``ll``, ``slaac``, ``temp``, ``dhcp-noname``,
 ``dhcp:<name>``, see ``Expect.ipv6``); those not listed as DHCP or fixed-IP
 hosts are IPv6 only. ``AIOUBUS_LIVE_EXPECT_ARP_SCAN``
-asserts that ``arp-scan`` is installed. The QEMU lab in ``real_test/`` sets
+asserts that ``arp-scan`` is installed. ``AIOUBUS_LIVE_STOCK_ROOT`` says root
+has only the router's own ACL groups (no setup block or package installed),
+so root scenarios skip what needs the ``aioubus`` group. The QEMU lab in ``real_test/`` sets
 them from its fake devices (``lab.sh test``).
 
 ``AIOUBUS_LIVE_ACL_USER`` is an account created with ``openwrt/setup.sh``;
@@ -61,6 +63,7 @@ EXPECT = Expect(
     wifi=expected_hosts("AIOUBUS_LIVE_EXPECT_WIFI"),
     ipv6=expected_hosts("AIOUBUS_LIVE_EXPECT_IPV6"),
     arp_scan=bool(os.environ.get("AIOUBUS_LIVE_EXPECT_ARP_SCAN")),
+    stock_root=bool(os.environ.get("AIOUBUS_LIVE_STOCK_ROOT")),
 )
 
 ACCOUNTS = {
