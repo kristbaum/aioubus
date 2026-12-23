@@ -2,7 +2,7 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.7.0 — 2026-12-23
 
 - Redirects: only a redirect from `http://` to `https://` on the same host
   and path is followed, as uhttpd's `redirect_https` sends (on by default
