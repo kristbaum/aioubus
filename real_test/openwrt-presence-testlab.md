@@ -48,7 +48,9 @@ at creation. All other settings are in [lab.env](lab.env).
 
 It brings every fake device up, waits until the Wi-Fi fakes have associated,
 and runs `pytest -m live tests/test_live.py` twice, over `http` and over
-`https`. It passes these variables:
+`https`. After each run it repeats the `stock` scenarios with root as on a
+router nobody has set up for aioubus: the lab's ACL groups, the wrapper and
+`arp-scan` are renamed on the router for that time. It passes these variables:
 
 | Variable | Value in the lab |
 |---|---|
@@ -60,7 +62,8 @@ and runs `pytest -m live tests/test_live.py` twice, over `http` and over
 | `AIOUBUS_LIVE_EXPECT_FIXED` | `mac=name,...` of the LAN fixed-IP fakes that are up (`mac=` for one with no name on the router) |
 | `AIOUBUS_LIVE_EXPECT_WIFI` | `mac=name,...` of the Wi-Fi fakes that are up |
 | `AIOUBUS_LIVE_EXPECT_IPV6` | `mac=mode,...` of the LAN fakes with IPv6 that are up: `ll`, `slaac`, `temp`, `dhcp-noname` or `dhcp:<name>`. Those in neither `LAN` nor `FIXED` are IPv6 only |
-| `AIOUBUS_LIVE_EXPECT_ARP_SCAN` | `1`: `arp-scan` is installed |
+| `AIOUBUS_LIVE_EXPECT_ARP_SCAN` | `1`: `arp-scan` is installed (not in the `stock` run) |
+| `AIOUBUS_LIVE_STOCK_PASSWORD`, `AIOUBUS_LIVE_STOCK_ROOT` | root password and `1`, only in the `stock` run, which leaves out the other accounts |
 
 The checks are the scenarios in `tests/lab_scenarios.py`, one list per
 account. Together they cover:
@@ -69,6 +72,9 @@ account. Together they cover:
 - the restricted ACL: allowed calls work, `file.read /etc/shadow` and
   `luci.setLocaltime` raise `UbusPermissionError`, and `get_presence()`
   finds every fake without a single re-login
+- root on a stock router (`luci_parity`): `neighbor` reports the `REACHABLE`
+  entries of the IPv4 neighbour table, which is what Home Assistant's `luci`
+  integration shows, and `arp` is `not_installed`
 - the old HA docs ACL: names from the dnsmasq lease file although
   `uci get dhcp` is denied, and Wi-Fi presence through the hostapd fallback
 - LAN DHCP fakes appear in `getHostHints` with an IPv4 address and their
@@ -297,6 +303,19 @@ QEMU's NAT. Afterwards the lab works offline.
 The lab targets the supported OpenWrt series (see the README, *Supported
 OpenWrt versions*). For a newer release, set `OPENWRT_VERSION` before the
 first `up`, or run `reset` first.
+
+`OPENWRT_VERSION=SNAPSHOT` boots today's build of OpenWrt `main` and installs
+LuCI on it (snapshot images have none). Give it its own directory, and set
+both variables for every command:
+
+```bash
+export OPENWRT_VERSION=SNAPSHOT LAB_DIR=$PWD/real_test/.lab/snapshot
+./real_test/lab.sh up && ./real_test/lab.sh test
+```
+
+Both labs use the same bridge, so stop one before you start the other. A
+snapshot disk ages: after a few days `apk add` finds no kernel modules for it,
+and `reset` followed by `up` fetches the current build.
 
 ## Manual checks
 

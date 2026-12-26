@@ -28,7 +28,12 @@ REPO="$(dirname "$HERE")"
 source "$HERE/lab.env"
 
 IMG_NAME="openwrt-$OPENWRT_VERSION-x86-64-generic-ext4-combined.img"
+IMG_FILE="$IMG_NAME.gz"
 IMG_URL="https://downloads.openwrt.org/releases/$OPENWRT_VERSION/targets/x86/64"
+if [[ "$OPENWRT_VERSION" == SNAPSHOT ]]; then # OpenWrt main, rebuilt daily
+  IMG_FILE="openwrt-x86-64-generic-ext4-combined.img.gz"
+  IMG_URL="https://downloads.openwrt.org/snapshots/targets/x86/64"
+fi
 PRISTINE="$LAB_DIR/$IMG_NAME"
 DISK="$LAB_DIR/disk.img"
 PIDFILE="$LAB_DIR/qemu.pid"
@@ -63,10 +68,12 @@ cmd_image() {
   mkdir -p "$LAB_DIR"
   [[ -f "$KEY" ]] || ssh-keygen -q -t ed25519 -N '' -C openwrt-testlab -f "$KEY"
 
-  if [[ ! -f "$PRISTINE" ]]; then
+  # A cached snapshot can't install kernel modules: the feed has only today's.
+  if [[ ! -f "$PRISTINE" || ( "$OPENWRT_VERSION" == SNAPSHOT && ! -f "$DISK" ) ]]; then
     log "downloading OpenWrt $OPENWRT_VERSION"
-    curl -fL --progress-bar -o "$PRISTINE.gz" "$IMG_URL/$IMG_NAME.gz"
-    (cd "$LAB_DIR" && curl -fsSL "$IMG_URL/sha256sums" | grep " \*$IMG_NAME.gz\$" | sha256sum -c -) \
+    curl -fL --progress-bar -o "$PRISTINE.gz" "$IMG_URL/$IMG_FILE"
+    (cd "$LAB_DIR" && curl -fsSL "$IMG_URL/sha256sums" \
+      | sed -n "s/ \*$IMG_FILE\$/ *$IMG_NAME.gz/p" | sha256sum -c -) \
       || die "checksum mismatch"
     gunzip -f "$PRISTINE.gz" || [[ -f "$PRISTINE" ]] # exit 2 = "trailing garbage ignored"
   fi
@@ -175,6 +182,7 @@ cmd_provision() {
   log "installing packages"
   rssh sh -es <<EOF
 apk update >/dev/null
+apk info -e luci-base >/dev/null || apk add luci-ssl >/dev/null   # not in snapshot images
 apk add kmod-mac80211-hwsim wpad-mbedtls iw arp-scan >/dev/null
 f=\$(grep -l '^mac80211_hwsim' /etc/modules.d/* 2>/dev/null | head -n1)
 echo 'mac80211_hwsim radios=8' > "\${f:-/etc/modules.d/50-mac80211-hwsim}"
@@ -291,6 +299,34 @@ live_env() { # live_env <scheme>
   echo "AIOUBUS_LIVE_EXPECT_ARP_SCAN=1"
 }
 
+# Root as on a stock router: hides the lab's ACL groups (rpcd reads only
+# *.json) and arp-scan while "$@" runs, and puts them back afterwards.
+STOCK_HIDE="/usr/share/rpcd/acl.d/aioubus.json /usr/share/rpcd/acl.d/hass.json \
+  /usr/libexec/aioubus-arp-scan /usr/bin/arp-scan"
+stock_router_off() {
+  rssh "for f in $STOCK_HIDE; do [ ! -e \$f.lab-off ] || mv \$f.lab-off \$f; done
+        /etc/init.d/rpcd reload; sleep 1"
+}
+stock_router() (
+  trap stock_router_off EXIT
+  rssh "for f in $STOCK_HIDE; do [ ! -e \$f ] || mv \$f \$f.lab-off; done
+        /etc/init.d/rpcd reload; sleep 1" || exit 1
+  "$@"
+)
+
+stock_env() { # live_env for the `stock` scenarios only
+  live_env "$1" | grep -Ev '_(PASSWORD|ACL_USER|LEGACY_USER|EXPECT_ARP_SCAN)='
+  echo "AIOUBUS_LIVE_STOCK_PASSWORD=$ROOT_PASSWORD"
+  echo "AIOUBUS_LIVE_STOCK_ROOT=1"
+}
+
+pytest_live() { # pytest_live <VAR=value>... -- <pytest args>
+  local vars=()
+  while [[ "$1" != -- ]]; do vars+=("$1"); shift; done
+  shift
+  (cd "$REPO" && env "${vars[@]}" uv run python -m pytest -m live tests/test_live.py "$@")
+}
+
 cmd_test() {
   vm_running || die "lab not running (lab.sh up)"
   fakes_ready
@@ -299,7 +335,10 @@ cmd_test() {
   for scheme in http https; do
     log "live tests over $scheme"
     mapfile -t vars < <(live_env "$scheme")
-    (cd "$REPO" && env "${vars[@]}" uv run python -m pytest -m live tests/test_live.py -v "$@") || rc=1
+    pytest_live "${vars[@]}" -- -v "$@" || rc=1
+    log "live tests over $scheme, stock root"
+    mapfile -t vars < <(stock_env "$scheme")
+    stock_router pytest_live "${vars[@]}" -- -v "$@" || rc=1
   done
   (( rc == 0 )) && log "all live tests passed" || die "live tests failed"
 }
@@ -347,10 +386,13 @@ cmd_record() {
   fakes_ready
   local out="tests/fixtures/openwrt-$OPENWRT_VERSION-lab" vars
   log "recording into $out"
+  local record=("AIOUBUS_LIVE_RECORD=$out"
+    "AIOUBUS_LIVE_SOURCE=OpenWrt $OPENWRT_VERSION (real_test/ QEMU lab, HTTP)")
   mapfile -t vars < <(live_env http)
-  (cd "$REPO" && env "${vars[@]}" AIOUBUS_LIVE_RECORD="$out" \
-    AIOUBUS_LIVE_SOURCE="OpenWrt $OPENWRT_VERSION (real_test/ QEMU lab, HTTP)" \
-    uv run python -m pytest -m live tests/test_live.py -q --no-cov "$@") || die "live tests failed"
+  pytest_live "${vars[@]}" "${record[@]}" -- -q --no-cov "$@" || die "live tests failed"
+  mapfile -t vars < <(stock_env http)
+  stock_router pytest_live "${vars[@]}" "${record[@]}" -- -q --no-cov "$@" \
+    || die "live tests failed (stock root)"
   echo "review $out (git diff), then run: uv run pytest tests/test_lab_replay.py"
 }
 

@@ -3,6 +3,7 @@
     AIOUBUS_LIVE_URL=http://192.168.1.1/ubus \\
     AIOUBUS_LIVE_PASSWORD=... \\
     [AIOUBUS_LIVE_USERNAME=root] \\
+    [AIOUBUS_LIVE_STOCK_PASSWORD=... [AIOUBUS_LIVE_STOCK_USERNAME=root]] \\
     [AIOUBUS_LIVE_ACL_USER=hass AIOUBUS_LIVE_ACL_PASSWORD=...] \\
     [AIOUBUS_LIVE_LEGACY_USER=olddocs AIOUBUS_LIVE_LEGACY_PASSWORD=...] \\
     [AIOUBUS_LIVE_EXPECT_LAN=mac=name,... AIOUBUS_LIVE_EXPECT_FIXED=mac=name,...] \\
@@ -22,6 +23,11 @@ asserts that ``arp-scan`` is installed. ``AIOUBUS_LIVE_STOCK_ROOT`` says root
 has only the router's own ACL groups (no setup block or package installed),
 so root scenarios skip what needs the ``aioubus`` group. The QEMU lab in ``real_test/`` sets
 them from its fake devices (``lab.sh test``).
+
+``AIOUBUS_LIVE_STOCK_PASSWORD`` runs the ``stock`` scenarios: root on a router
+without the setup block or package and without ``arp-scan``. Set
+``AIOUBUS_LIVE_STOCK_ROOT`` too, and not ``AIOUBUS_LIVE_EXPECT_ARP_SCAN``.
+``lab.sh test`` hides those files on the lab router for this part.
 
 ``AIOUBUS_LIVE_ACL_USER`` is an account created with ``openwrt/setup.sh``;
 ``AIOUBUS_LIVE_LEGACY_USER`` one with the ACL from Home Assistant's docs
@@ -68,6 +74,7 @@ EXPECT = Expect(
 
 ACCOUNTS = {
     "root": ("AIOUBUS_LIVE_USERNAME", "AIOUBUS_LIVE_PASSWORD"),
+    "stock": ("AIOUBUS_LIVE_STOCK_USERNAME", "AIOUBUS_LIVE_STOCK_PASSWORD"),
     "acl": ("AIOUBUS_LIVE_ACL_USER", "AIOUBUS_LIVE_ACL_PASSWORD"),
     "legacy": ("AIOUBUS_LIVE_LEGACY_USER", "AIOUBUS_LIVE_LEGACY_PASSWORD"),
 }
@@ -80,7 +87,7 @@ pytestmark = [
 
 def credentials(account: str) -> tuple[str, str]:
     user_var, password_var = ACCOUNTS[account]
-    user = os.environ.get(user_var, "root" if account == "root" else "")
+    user = os.environ.get(user_var, "root" if account in {"root", "stock"} else "")
     password = os.environ.get(password_var, "")
     if not (user and password):
         pytest.skip(reason=f"{password_var} not set")

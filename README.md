@@ -19,7 +19,14 @@ and `yarl`.
   [`3476cb26b0b`](https://github.com/openwrt/luci/commit/3476cb26b0b)
   (2026-08-07). It survives in the `openwrt-22.03`…`openwrt-25.12` branches
   only, so anything built on it (e.g. `openwrt-luci-rpc`) has about one
-  release left.
+  release left. Its `get_all_connected_devices(only_reachable=True)`, which
+  Home Assistant's `luci` integration uses, lists the `REACHABLE` entries of
+  the router's IPv4 neighbour table. The equivalent here is
+  `get_presence(sources={PresenceSource.NEIGHBOR})`, except that WAN
+  neighbours (the ISP's router) are left out. For root on a router with LuCI
+  it needs no extra package or ACL. The default, all sources, adds Wi-Fi
+  association and, with `arp-scan` installed, idle clients that still answer
+  ARP.
 - **The existing ubus library is synchronous.**
 - **What this adds:** presence detection for every client on the LAN
   (wired, Wi-Fi on the router, Wi-Fi on bridged access points) from fresh
@@ -905,6 +912,8 @@ Taken from the sources and from captured traffic (see *Verification* below):
 | `iwinfo assoclist` | Field names checked against a response from a real radio on OpenWrt 25.12.6 (ath79), whose raw body was not kept; the fixture is derived from rpcd's `iwinfo.c` with synthetic values |
 | `file exec` (`ip -4 neigh show`, `arp-scan`), status 4 when arp-scan is missing, status 6 for a command line outside the ACL, root's default ACL (table above) | Output formats, statuses and ACL behaviour observed on OpenWrt 25.12.6 with arp-scan 1.10.0 (2026-11-01) and again on 25.12.7 (2026-12-22: status 4 for an allowed but missing path, 6 for a path outside the ACL, both without a re-login; `-32002` and one re-login for a procedure outside the ACL; glob patterns in paths); fixtures derived from rpcd's `file.c` with synthetic addresses, raw bodies not kept |
 | ACL checks and `Presence.status` | Live in the QEMU lab on 25.12.7 with three accounts: root and the `openwrt/setup.sh` account (every source and input `ok`), and an account with the ACL from the old Home Assistant docs (`wifi` `ok` via `hostapd`, the rest `acl_denied`, one login over two polls). Unit tests for every reason |
+| `neighbor` as the replacement for `luci-mod-rpc` | Live in the QEMU lab on 25.12.7 as root without the setup block and without `arp-scan`: the `neighbor` clients are the `REACHABLE` LAN entries of `ip -4 neigh show`, `wifi` is `ok`, `arp` is `not_installed`, one login (`luci_parity` in `tests/lab_scenarios.py`, replayed in CI). Compared with `openwrt-luci-rpc` 1.1.17 on the same router (2026-12-26): the same LAN clients in four rounds; it also listed the WAN neighbours |
+| OpenWrt `main` (the next major release) | Live in the QEMU lab on snapshot r39764-b1a5dd519a (2026-12-26): every lab scenario passes over HTTP and HTTPS, `luci_parity` included. `luci-mod-rpc` is not in the feed; `uhttpd-mod-ubus`, `rpcd-mod-file`, `rpcd-mod-luci` and `rpcd-mod-iwinfo` come with LuCI, whose ACL still grants root `/sbin/ip -[46] neigh show` and `iwinfo assoclist` |
 | `get_presence()` rule | Field test on OpenWrt 25.12.6 (see *Presence and grace periods*); unit tests against the fixtures above; live in the QEMU lab on 25.12.7, with Wi-Fi stations and LAN fakes in all address profiles (DHCP, no hostname, fixed IP, quiet) |
 | `uci get network`/`firewall` shapes, `firewall` access for root | Shape as for other `uci get` captures; root's access to `firewall` not tested |
 | `hostapd.*` for wired 802.1X, 5 GHz, unauthorized stations, MFP | From source only (`hostapd/src/src/ap/ubus.c` in openwrt/openwrt, `luci.c` in openwrt/luci). The models keep the untouched payload in `raw`. |

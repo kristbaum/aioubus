@@ -297,6 +297,45 @@ async def arp_scan(lab: Lab) -> None:
         await lab.client.arp_scan("nosuchdev0", targets[:1] or [own])
 
 
+# -- root on a stock router: no aioubus ACL group, no arp-scan ----------------
+
+
+async def luci_parity(lab: Lab) -> None:
+    # What Home Assistant's luci integration reported through luci-mod-rpc
+    # (the REACHABLE IPv4 neighbours) needs neither the setup block nor any
+    # package; Wi-Fi association comes on top.
+    expect, client = lab.expect, lab.client
+    need(expect.stock_root and not expect.arp_scan, "stock root without arp-scan")
+    lan = {iface.device for iface in await client.list_lan_interfaces()}
+
+    async def reachable() -> set[str]:
+        neighbors = await client.get_ipv4_neighbors()
+        return {n.mac for n in neighbors if n.mac and n.reachable and n.device in lan}
+
+    before = await reachable()
+    result = await client.get_presence()
+    after = await reachable()
+
+    sources = result.status.sources
+    assert sources[PresenceSource.NEIGHBOR].reason is CapabilityReason.OK
+    assert sources[PresenceSource.ARP].reason is CapabilityReason.NOT_INSTALLED
+    assert sources[PresenceSource.ARP].package == "arp-scan"
+    assert not result.arp_scan_available
+
+    # Entries age between the calls, so the table is read on both sides.
+    found = {mac for mac, c in result.clients.items() if "neighbor" in c.sources}
+    assert before & after <= found <= before | after
+    if hosts := expect.lan.keys() | expect.fixed.keys():
+        assert found & hosts
+    if expect.wifi:
+        # LuCI's own ACL grants iwinfo assoclist, not hostapd get_clients.
+        assert sources[PresenceSource.WIFI].reason is CapabilityReason.OK
+        assert expect.wifi.keys() <= {
+            mac for mac, c in result.clients.items() if "wifi" in c.sources
+        }
+    assert lab.logins() == 1, lab.logins()
+
+
 # -- the account from openwrt/setup.sh ----------------------------------------
 
 
@@ -417,9 +456,11 @@ SCENARIOS: dict[str, dict[str, Scenario]] = {
             ipv6_only_not_present,
         )
     },
+    "stock": {f.__name__: f for f in (luci_parity,)},
     "acl": {
         f.__name__: f for f in (restricted_acl, restricted_acl_arp_scan, restricted_acl_presence)
     },
     "legacy": {f.__name__: f for f in (legacy_acl,)},
 }
-"""Scenarios per account: root, the ``openwrt/setup.sh`` account, the old-docs account."""
+"""Scenarios per account: root, root on a stock router (no ``aioubus`` group, no
+``arp-scan``), the ``openwrt/setup.sh`` account, the old-docs account."""
