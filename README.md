@@ -135,7 +135,7 @@ shared_client = UbusClient("192.168.1.1", "root", "password", session=session)
 | `path` | `"/ubus"` | endpoint path (uhttpd's `-u` option) |
 | `verify_ssl` | `True` | verify the server certificate for HTTPS |
 | `ssl_context` | `None` | custom `ssl.SSLContext`; overrides `verify_ssl` |
-| `timeout` | `10.0` | total timeout per HTTP request, in seconds |
+| `timeout` | `10.0` | total timeout per HTTP request, in seconds; also the end-to-end deadline of the composite calls (`get_presence`, `check_capabilities`, `arp_scan`, `get_dnsmasq_leases`, `list_lan_interfaces`, `list_wifi_ap_interfaces`), which run several requests each, login included |
 | `session_timeout` | `None` (rpcd default, 300 s) | idle timeout requested at login |
 | `session` | `None` | an `aiohttp.ClientSession` to use; created and owned by the client otherwise |
 

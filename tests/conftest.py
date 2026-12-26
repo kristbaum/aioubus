@@ -99,6 +99,9 @@ class FakeUbus:
         #: Optional function choosing a response body from the request,
         #: used instead of the queue when set.
         self.route: Callable[[Any], str] | None = None
+        #: Seconds added to every routed response; makes the router slow
+        #: but responsive, whatever order the requests arrive in.
+        self.route_delay: float = 0.0
 
     def respond(
         self,
@@ -120,7 +123,7 @@ class FakeUbus:
         self.headers.append(dict(request.headers))
         if self.route is not None:
             reply = self.route(self.requests[-1])
-            await asyncio.sleep(0.01)  # let concurrent requests interleave
+            await asyncio.sleep(0.01 + self.route_delay)  # let concurrent requests interleave
             return web.Response(body=reply, content_type="application/json")
         if not self._queue:
             return web.Response(status=599, text="no response queued")
