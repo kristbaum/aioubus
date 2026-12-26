@@ -2,6 +2,11 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- README: what replaces `openwrt-luci-rpc`'s `get_all_connected_devices()`,
+  and what was checked on OpenWrt `main`. No library change.
+
 ## 0.7.0 — 2026-12-23
 
 - Redirects: only a redirect from `http://` to `https://` on the same host
