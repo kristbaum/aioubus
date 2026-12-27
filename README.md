@@ -112,7 +112,7 @@ https_client = UbusClient("192.168.1.1", "root", "password", scheme="https", ver
 ctx = ssl.create_default_context(cafile="/path/to/uhttpd.crt")
 pinned_client = UbusClient("router.lan", "root", "password", scheme="https", ssl_context=ctx)
 
-# Custom port, endpoint path, request timeout and session lifetime:
+# Custom port, endpoint path, timeouts and session lifetime:
 tuned_client = UbusClient(
     "192.168.1.1",
     "root",
@@ -120,6 +120,7 @@ tuned_client = UbusClient(
     port=8080,
     path="/ubus",
     timeout=10.0,
+    call_timeout=60.0,
     session_timeout=600,
 )
 
@@ -136,6 +137,7 @@ shared_client = UbusClient("192.168.1.1", "root", "password", session=session)
 | `verify_ssl` | `True` | verify the server certificate for HTTPS |
 | `ssl_context` | `None` | custom `ssl.SSLContext`; overrides `verify_ssl` |
 | `timeout` | `10.0` | total timeout per HTTP request, in seconds |
+| `call_timeout` | `60.0` | end-to-end deadline in seconds of the composite calls (`get_presence`, `check_capabilities`, `arp_scan`, `get_dnsmasq_leases`, `list_lan_interfaces`, `list_wifi_ap_interfaces`), which run several requests each, login included; `None` disables it |
 | `session_timeout` | `None` (rpcd default, 300 s) | idle timeout requested at login |
 | `session` | `None` | an `aiohttp.ClientSession` to use; created and owned by the client otherwise |
 

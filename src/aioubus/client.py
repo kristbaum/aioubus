@@ -10,7 +10,8 @@ import logging
 import re
 import ssl
 import time
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import AsyncGenerator, Iterable, Mapping, Sequence
+from contextlib import asynccontextmanager
 from types import TracebackType
 from typing import Any, Literal, Self
 
@@ -22,6 +23,7 @@ from ._acl import SessionAcl
 from ._observe import Observation, Probe, optional
 from ._parse import JsonObject, as_list, as_object
 from .const import (
+    DEFAULT_CALL_TIMEOUT,
     DEFAULT_PATH,
     DEFAULT_TIMEOUT,
     DNSMASQ_LEASEFILE,
@@ -183,6 +185,7 @@ class UbusClient:
         verify_ssl: bool = True,
         ssl_context: ssl.SSLContext | None = None,
         timeout: float = DEFAULT_TIMEOUT,
+        call_timeout: float | None = DEFAULT_CALL_TIMEOUT,
         session_timeout: int | None = None,
     ) -> None:
         """Create a client.
@@ -195,6 +198,13 @@ class UbusClient:
         :param ssl_context: Custom context (e.g. to trust a self-signed
             certificate); takes precedence over ``verify_ssl``.
         :param timeout: Per-request timeout in seconds.
+        :param call_timeout: End-to-end deadline in seconds of the composite
+            calls (``get_presence``,
+            ``check_capabilities``, ``arp_scan``, ``get_dnsmasq_leases``,
+            ``list_lan_interfaces``, ``list_wifi_ap_interfaces``): they run
+            several requests each, login included, and raise
+            :class:`UbusTimeoutError` once it has passed. ``None``
+            disables the deadline.
         :param session_timeout: Requested rpcd session timeout in seconds;
             rpcd's default (300) when ``None``.
         """
@@ -202,6 +212,8 @@ class UbusClient:
             raise ValueError(f"unsupported scheme: {scheme!r}")
         if timeout <= 0:
             raise ValueError("timeout must be positive")
+        if call_timeout is not None and call_timeout <= 0:
+            raise ValueError("call_timeout must be positive or None")
         if not path.startswith("/"):
             path = f"/{path}"
         self._url = URL.build(scheme=scheme, host=host, port=port, path=path)
@@ -212,6 +224,7 @@ class UbusClient:
         self._owns_session = session is None
         self._ssl: ssl.SSLContext | bool = ssl_context if ssl_context is not None else verify_ssl
         self._timeout = aiohttp.ClientTimeout(total=timeout)
+        self._call_timeout = call_timeout
         self._session_timeout = session_timeout
         self._ids = itertools.count(1)
         self._login_lock = asyncio.Lock()
@@ -353,6 +366,19 @@ class UbusClient:
         if len(result) < 2:  # noqa: PLR2004
             return None
         return as_object(result[1], f"{context}: payload")
+
+    @asynccontextmanager
+    async def _deadline(self, what: str) -> AsyncGenerator[None]:
+        """Bound one high-level call end to end; :class:`UbusTimeoutError` on overrun.
+
+        The deadline starts before the first request, so it covers login and
+        every request of the call, not only each one individually.
+        """
+        try:
+            async with asyncio.timeout(self._call_timeout):
+                yield
+        except TimeoutError as err:
+            raise UbusTimeoutError(f"{what}: timed out after {self._call_timeout:g}s") from err
 
     # -- session ----------------------------------------------------------
 
@@ -636,14 +662,17 @@ class UbusClient:
         ACL does not grant ``uci`` read access to ``dhcp``, as with the ACL
         from older Home Assistant docs.
         """
-        if path is None:
-            try:
-                sections = await self.uci_get_config("dhcp", section_type="dnsmasq")
-            except UbusPermissionError:
-                sections = {}
-            leasefile = next(iter(sections.values())).options.get("leasefile") if sections else None
-            path = leasefile if isinstance(leasefile, str) else DNSMASQ_LEASEFILE
-        return parse_dnsmasq_leases(await self.file_read(path))
+        async with self._deadline("get_dnsmasq_leases"):
+            if path is None:
+                try:
+                    sections = await self.uci_get_config("dhcp", section_type="dnsmasq")
+                except UbusPermissionError:
+                    sections = {}
+                leasefile = (
+                    next(iter(sections.values())).options.get("leasefile") if sections else None
+                )
+                path = leasefile if isinstance(leasefile, str) else DNSMASQ_LEASEFILE
+            return parse_dnsmasq_leases(await self.file_read(path))
 
     async def get_odhcpd_ipv4_leases(self) -> tuple[OdhcpdLease, ...]:
         """Return odhcpd's ``dhcp ipv4leases``.
@@ -675,16 +704,17 @@ class UbusClient:
         the Wi-Fi keys), returns the interfaces of the ``hostapd.*`` objects
         instead, without sending the denied call.
         """
-        await self._ensure_token()
-        if self._acl is not None and not self._acl.allows("luci-rpc", "getWirelessDevices"):
-            return await self.list_hostapd_interfaces()
-        try:
-            radios = await self.get_wireless_devices()
-        except UbusObjectNotFoundError:
-            raise
-        except UbusNotFoundError:
-            return ()
-        return _presence.ap_interfaces(radios)
+        async with self._deadline("list_wifi_ap_interfaces"):
+            await self._ensure_token()
+            if self._acl is not None and not self._acl.allows("luci-rpc", "getWirelessDevices"):
+                return await self.list_hostapd_interfaces()
+            try:
+                radios = await self.get_wireless_devices()
+            except UbusObjectNotFoundError:
+                raise
+            except UbusNotFoundError:
+                return ()
+            return _presence.ap_interfaces(radios)
 
     async def file_exec(self, command: str, params: Sequence[str] = ()) -> ExecResult:
         """``file exec``: run ``command`` with ``params`` on the device.
@@ -768,19 +798,20 @@ class UbusClient:
         installed; :class:`UbusPermissionError` if the ACL does not allow it;
         :class:`UbusCallError` if arp-scan exits with an error.
         """
-        if not _IFNAME_RE.fullmatch(interface):
-            raise ValueError(f"invalid interface name: {interface!r}")
-        if not 0 <= retry <= _MAX_ARP_SCAN_RETRY:
-            raise ValueError(f"retry must be between 0 and {_MAX_ARP_SCAN_RETRY}")
-        ips = list(dict.fromkeys(str(ipaddress.IPv4Address(target)) for target in targets))
-        replies: dict[str, str] = {}
-        for start in range(0, len(ips), _ARP_SCAN_CHUNK):
-            chunk = ips[start : start + _ARP_SCAN_CHUNK]
-            params = ["-I", interface, "-q", "-x", f"--retry={retry}", *chunk]
-            stdout = _checked_stdout(*await self._exec_arp_scan(params))
-            for mac, ip in parse_arp_scan(stdout).items():
-                replies.setdefault(mac, ip)
-        return replies
+        async with self._deadline("arp_scan"):
+            if not _IFNAME_RE.fullmatch(interface):
+                raise ValueError(f"invalid interface name: {interface!r}")
+            if not 0 <= retry <= _MAX_ARP_SCAN_RETRY:
+                raise ValueError(f"retry must be between 0 and {_MAX_ARP_SCAN_RETRY}")
+            ips = list(dict.fromkeys(str(ipaddress.IPv4Address(target)) for target in targets))
+            replies: dict[str, str] = {}
+            for start in range(0, len(ips), _ARP_SCAN_CHUNK):
+                chunk = ips[start : start + _ARP_SCAN_CHUNK]
+                params = ["-I", interface, "-q", "-x", f"--retry={retry}", *chunk]
+                stdout = _checked_stdout(*await self._exec_arp_scan(params))
+                for mac, ip in parse_arp_scan(stdout).items():
+                    replies.setdefault(mac, ip)
+            return replies
 
     async def list_lan_interfaces(self) -> tuple[LanInterface, ...]:
         """Router devices on the LAN side: up, with an IPv4 subnet, not WAN.
@@ -790,9 +821,10 @@ class UbusClient:
         Bridges and VLAN devices (``br-lan``, ``eth0.10``) are included.
         Requires ``rpcd-mod-luci`` (``getNetworkDevices``).
         """
-        devices = await self.get_network_devices()
-        wan_devices, _ = await Observation(self, Probe(self._acl)).wan()
-        return _presence.lan_interfaces(devices, wan_devices)
+        async with self._deadline("list_lan_interfaces"):
+            devices = await self.get_network_devices()
+            wan_devices, _ = await Observation(self, Probe(self._acl)).wan()
+            return _presence.lan_interfaces(devices, wan_devices)
 
     async def _observe(
         self,
@@ -841,11 +873,15 @@ class UbusClient:
         re-login each. :attr:`Presence.status` says why each source did or
         did not contribute. Missing optional sources are not errors; only
         authentication and connection errors are raised.
+
+        The whole call, login included, is bounded by the client's
+        ``call_timeout``: :class:`UbusTimeoutError` once it has passed.
         """
         wanted = frozenset(PresenceSource(source) for source in sources)
         if not wanted:
             raise ValueError("sources must not be empty")
-        return await self._observe(wanted, scan=True)
+        async with self._deadline("get_presence"):
+            return await self._observe(wanted, scan=True)
 
     async def check_capabilities(self) -> Capabilities:
         """Which presence sources work with this router and account, and why not.
@@ -855,15 +891,19 @@ class UbusClient:
         ``arp-scan --version`` instead of a scan, and uses ``list`` (which
         rpcd answers regardless of the ACL) to report a missing package as
         :attr:`CapabilityReason.NOT_INSTALLED` rather than ``acl_denied``.
+
+        The whole call is bounded by the client's ``call_timeout``, like
+        :meth:`get_presence`.
         """
-        await self.login()
-        names = await optional("object list", self.list_object_names())
-        presence = await self._observe(
-            frozenset(PresenceSource),
-            scan=False,
-            objects=frozenset(names) if names is not None else None,
-        )
-        return presence.status
+        async with self._deadline("check_capabilities"):
+            await self.login()
+            names = await optional("object list", self.list_object_names())
+            presence = await self._observe(
+                frozenset(PresenceSource),
+                scan=False,
+                objects=frozenset(names) if names is not None else None,
+            )
+            return presence.status
 
 
 __all__ = ["UbusClient", "UbusError"]
