@@ -23,6 +23,7 @@ from ._acl import SessionAcl
 from ._observe import Observation, Probe, optional
 from ._parse import JsonObject, as_list, as_object
 from .const import (
+    DEFAULT_CALL_TIMEOUT,
     DEFAULT_PATH,
     DEFAULT_TIMEOUT,
     DNSMASQ_LEASEFILE,
@@ -184,6 +185,7 @@ class UbusClient:
         verify_ssl: bool = True,
         ssl_context: ssl.SSLContext | None = None,
         timeout: float = DEFAULT_TIMEOUT,
+        call_timeout: float | None = DEFAULT_CALL_TIMEOUT,
         session_timeout: int | None = None,
     ) -> None:
         """Create a client.
@@ -195,12 +197,14 @@ class UbusClient:
         :param verify_ssl: Verify the server certificate for HTTPS.
         :param ssl_context: Custom context (e.g. to trust a self-signed
             certificate); takes precedence over ``verify_ssl``.
-        :param timeout: Per-request timeout in seconds. Also the end-to-end
-            deadline of the composite calls (``get_presence``,
+        :param timeout: Per-request timeout in seconds.
+        :param call_timeout: End-to-end deadline in seconds of the composite
+            calls (``get_presence``,
             ``check_capabilities``, ``arp_scan``, ``get_dnsmasq_leases``,
             ``list_lan_interfaces``, ``list_wifi_ap_interfaces``): they run
             several requests each, login included, and raise
-            :class:`UbusTimeoutError` once ``timeout`` seconds have passed.
+            :class:`UbusTimeoutError` once it has passed. ``None``
+            disables the deadline.
         :param session_timeout: Requested rpcd session timeout in seconds;
             rpcd's default (300) when ``None``.
         """
@@ -208,6 +212,8 @@ class UbusClient:
             raise ValueError(f"unsupported scheme: {scheme!r}")
         if timeout <= 0:
             raise ValueError("timeout must be positive")
+        if call_timeout is not None and call_timeout <= 0:
+            raise ValueError("call_timeout must be positive or None")
         if not path.startswith("/"):
             path = f"/{path}"
         self._url = URL.build(scheme=scheme, host=host, port=port, path=path)
@@ -218,7 +224,7 @@ class UbusClient:
         self._owns_session = session is None
         self._ssl: ssl.SSLContext | bool = ssl_context if ssl_context is not None else verify_ssl
         self._timeout = aiohttp.ClientTimeout(total=timeout)
-        self._call_timeout = timeout
+        self._call_timeout = call_timeout
         self._session_timeout = session_timeout
         self._ids = itertools.count(1)
         self._login_lock = asyncio.Lock()
@@ -869,7 +875,7 @@ class UbusClient:
         authentication and connection errors are raised.
 
         The whole call, login included, is bounded by the client's
-        ``timeout``: :class:`UbusTimeoutError` once it has passed.
+        ``call_timeout``: :class:`UbusTimeoutError` once it has passed.
         """
         wanted = frozenset(PresenceSource(source) for source in sources)
         if not wanted:
@@ -886,7 +892,7 @@ class UbusClient:
         rpcd answers regardless of the ACL) to report a missing package as
         :attr:`CapabilityReason.NOT_INSTALLED` rather than ``acl_denied``.
 
-        The whole call is bounded by the client's ``timeout``, like
+        The whole call is bounded by the client's ``call_timeout``, like
         :meth:`get_presence`.
         """
         async with self._deadline("check_capabilities"):

@@ -8,6 +8,7 @@ NULL_SESSION_ID: Final = "00000000000000000000000000000000"
 
 DEFAULT_PATH: Final = "/ubus"
 DEFAULT_TIMEOUT: Final = 10.0
+DEFAULT_CALL_TIMEOUT: Final = 60.0
 
 #: Prefix of hostapd's ubus objects (``hostapd.<interface>``).
 HOSTAPD_PREFIX: Final = "hostapd."

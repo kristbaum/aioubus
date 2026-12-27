@@ -6,18 +6,15 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 - README: what replaces `openwrt-luci-rpc`'s `get_all_connected_devices()`,
   and what was checked on OpenWrt `main`. No library change.
-- **Timeouts now bound high-level calls end to end.** `timeout` was only a
-  per-request timeout, so `get_presence()` — a login plus a dozen requests —
+- **New `call_timeout` bounds composite calls end to end.** `timeout` applies
+  to each request, so `get_presence()` — a login plus a dozen requests —
   could take minutes on a slow router without any single request timing
-  out. It is now also the overall deadline of the composite calls
-  (`get_presence()`, `check_capabilities()`, `arp_scan()`,
-  `get_dnsmasq_leases()`, `list_lan_interfaces()`,
-  `list_wifi_ap_interfaces()`): once `timeout` seconds have passed since
-  the call started — login and all requests included — a
-  `UbusTimeoutError` naming the call is raised. Single-request wrappers
-  keep the per-request timeout only. Scanning many ARP targets can
-  legitimately take longer than the 10 s default; raise `timeout` for
-  scan-heavy use.
+  out. The composite calls (`get_presence()`, `check_capabilities()`,
+  `arp_scan()`, `get_dnsmasq_leases()`, `list_lan_interfaces()`,
+  `list_wifi_ap_interfaces()`) now raise a `UbusTimeoutError` naming the
+  call once `call_timeout` seconds have passed since it started, login
+  included. The default is 60 s; pass `None` to disable the deadline, for
+  example for very large ARP scans. `timeout` is unchanged.
 
 ## 0.7.0 — 2026-12-23
 
