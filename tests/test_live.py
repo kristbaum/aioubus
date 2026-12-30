@@ -5,6 +5,7 @@
     [AIOUBUS_LIVE_USERNAME=root] \\
     [AIOUBUS_LIVE_STOCK_PASSWORD=... [AIOUBUS_LIVE_STOCK_USERNAME=root]] \\
     [AIOUBUS_LIVE_ACL_USER=hass AIOUBUS_LIVE_ACL_PASSWORD=...] \\
+    [AIOUBUS_LIVE_NO_LUCI_USER=hass AIOUBUS_LIVE_NO_LUCI_PASSWORD=...] \\
     [AIOUBUS_LIVE_LEGACY_USER=olddocs AIOUBUS_LIVE_LEGACY_PASSWORD=...] \\
     [AIOUBUS_LIVE_EXPECT_LAN=mac=name,... AIOUBUS_LIVE_EXPECT_FIXED=mac=name,...] \\
     [AIOUBUS_LIVE_EXPECT_WIFI=mac=name,...] [AIOUBUS_LIVE_EXPECT_IPV6=mac=mode,...] \\
@@ -29,7 +30,12 @@ without the setup block or package and without ``arp-scan``. Set
 ``AIOUBUS_LIVE_STOCK_ROOT`` too, and not ``AIOUBUS_LIVE_EXPECT_ARP_SCAN``.
 ``lab.sh test`` hides those files on the lab router for this part.
 
-``AIOUBUS_LIVE_ACL_USER`` is an account created with ``openwrt/setup.sh``;
+``AIOUBUS_LIVE_NO_LUCI_USER`` runs the ``noluci`` scenarios: the same account
+as ``AIOUBUS_LIVE_ACL_USER``, on a router without ``rpcd-mod-luci``.
+``lab.sh test`` hides the module on the lab router for this part.
+
+``AIOUBUS_LIVE_ACL_USER`` is an account created with ``openwrt/setup.sh`` or
+the ``rpcd-acl-aioubus`` package;
 ``AIOUBUS_LIVE_LEGACY_USER`` one with the ACL from Home Assistant's docs
 before aioubus 0.6 (``hostapd.*``, ``uci get``, the dnsmasq lease file).
 
@@ -76,6 +82,7 @@ ACCOUNTS = {
     "root": ("AIOUBUS_LIVE_USERNAME", "AIOUBUS_LIVE_PASSWORD"),
     "stock": ("AIOUBUS_LIVE_STOCK_USERNAME", "AIOUBUS_LIVE_STOCK_PASSWORD"),
     "acl": ("AIOUBUS_LIVE_ACL_USER", "AIOUBUS_LIVE_ACL_PASSWORD"),
+    "noluci": ("AIOUBUS_LIVE_NO_LUCI_USER", "AIOUBUS_LIVE_NO_LUCI_PASSWORD"),
     "legacy": ("AIOUBUS_LIVE_LEGACY_USER", "AIOUBUS_LIVE_LEGACY_PASSWORD"),
 }
 

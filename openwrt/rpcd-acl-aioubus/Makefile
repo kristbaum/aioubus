@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=rpcd-acl-aioubus
 PKG_VERSION:=0.3.0
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 
 PKG_MAINTAINER:=kristbaum
 PKG_LICENSE:=GPL-3.0-or-later
@@ -14,7 +14,7 @@ define Package/rpcd-acl-aioubus
   CATEGORY:=Utilities
   TITLE:=Read-only rpcd ACL and login for aioubus (Home Assistant)
   URL:=https://github.com/kristbaum/aioubus
-  DEPENDS:=+rpcd +rpcd-mod-file +rpcd-mod-iwinfo +rpcd-mod-luci +arp-scan
+  DEPENDS:=+rpcd +rpcd-mod-file +rpcd-mod-iwinfo +arp-scan
   USERID:=hass=10001:hass=10001
   PKGARCH:=all
 endef
@@ -25,11 +25,13 @@ define Package/rpcd-acl-aioubus/description
   presence detection, and nothing else. Creates the system user "hass"
   (no shell, no password) and an rpcd login for it that checks the
   password in /etc/shadow. Set the password with "passwd hass".
-  Pulls in rpcd-mod-luci (host hints, DHCP leases, LAN devices) and
-  arp-scan, so that every client on the LAN is detected, wired ones and
-  those on bridged access points included, not only this device's own
-  Wi-Fi clients. The group runs arp-scan only through a wrapper that
-  accepts the arguments aioubus uses.
+  Pulls in arp-scan, so that every client on the LAN is detected, wired
+  ones and those on bridged access points included, not only this
+  device's own Wi-Fi clients. The group runs arp-scan only through a
+  wrapper that accepts the arguments aioubus uses.
+  Detecting LAN clients also needs rpcd-mod-luci (host hints, DHCP
+  leases, LAN devices). It is part of LuCI; without LuCI, install it
+  yourself. Without it, only this device's Wi-Fi clients are detected.
 endef
 
 define Build/Compile
@@ -46,7 +48,12 @@ endef
 
 define Package/rpcd-acl-aioubus/postinst
 #!/bin/sh
-[ -n "$${IPKG_INSTROOT}" ] || /etc/init.d/rpcd reload
+[ -n "$${IPKG_INSTROOT}" ] && exit 0
+/etc/init.d/rpcd reload
+[ -e /usr/lib/rpcd/luci.so ] || {
+	echo "rpcd-mod-luci is not installed: only Wi-Fi clients will be detected."
+	echo "To detect every LAN client: apk add rpcd-mod-luci"
+}
 exit 0
 endef
 

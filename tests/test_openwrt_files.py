@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SETUP = ROOT / "openwrt" / "setup.sh"
 ACL = ROOT / "openwrt" / "rpcd-acl-aioubus" / "files" / "aioubus.json"
+MAKEFILE = ROOT / "openwrt" / "rpcd-acl-aioubus" / "Makefile"
 WRAPPER = ROOT / "openwrt" / "rpcd-acl-aioubus" / "files" / "aioubus-arp-scan"
 
 
@@ -38,6 +39,14 @@ def test_setup_block_writes_package_wrapper() -> None:
     match = re.search(r"<<'WRAPPER'\n(.*?)^WRAPPER$", SETUP.read_text(), re.MULTILINE | re.DOTALL)
     assert match is not None
     assert match.group(1) == WRAPPER.read_text()
+
+
+def test_package_fits_the_packages_feed() -> None:
+    # openwrt/packages allows dependencies on base and itself only;
+    # rpcd-mod-luci is in the LuCI feed, so users install it themselves.
+    match = re.search(r"^  DEPENDS:=(.*)$", MAKEFILE.read_text(), re.MULTILINE)
+    assert match is not None
+    assert match.group(1).split() == ["+rpcd", "+rpcd-mod-file", "+rpcd-mod-iwinfo", "+arp-scan"]
 
 
 def test_wrapper_is_executable() -> None:

@@ -19,7 +19,7 @@ command -v busybox || sudo apt install busybox-static      # usually already the
 ./real_test/lab.sh up      # first run downloads, boots, installs Wi-Fi packages, reboots
 ./real_test/lab.sh test    # fake devices up, then tests/test_live.py over HTTP and HTTPS
 ./real_test/lab.sh record  # same over HTTP, recorded for tests/test_lab_replay.py
-./real_test/lab.sh package # build rpcd-acl-aioubus, install it on the router, check it
+./real_test/lab.sh package # all live tests with rpcd-acl-aioubus instead of the setup block
 ./real_test/lab.sh stop    # or: reset (fresh disk next time), destroy (remove everything)
 ```
 
@@ -50,7 +50,9 @@ It brings every fake device up, waits until the Wi-Fi fakes have associated,
 and runs `pytest -m live tests/test_live.py` twice, over `http` and over
 `https`. After each run it repeats the `stock` scenarios with root as on a
 router nobody has set up for aioubus: the lab's ACL groups, the wrapper and
-`arp-scan` are renamed on the router for that time. It passes these variables:
+`arp-scan` are renamed on the router for that time. Then it runs the `noluci`
+scenarios with `rpcd-mod-luci`'s module moved away, which is what
+`rpcd-acl-aioubus` finds on a router without LuCI. It passes these variables:
 
 | Variable | Value in the lab |
 |---|---|
@@ -58,6 +60,7 @@ router nobody has set up for aioubus: the lab's ACL groups, the wrapper and
 | `AIOUBUS_LIVE_PASSWORD` | root password |
 | `AIOUBUS_LIVE_ACL_USER` / `_PASSWORD` | restricted `hass` account |
 | `AIOUBUS_LIVE_LEGACY_USER` / `_PASSWORD` | `olddocs` account with the old HA docs ACL |
+| `AIOUBUS_LIVE_NO_LUCI_USER` / `_PASSWORD` | the `hass` account again, only in the `noluci` run, which leaves out the other accounts |
 | `AIOUBUS_LIVE_EXPECT_LAN` | `mac=name,...` of the LAN DHCP fakes that are up (`mac=` for one that sends no hostname) |
 | `AIOUBUS_LIVE_EXPECT_FIXED` | `mac=name,...` of the LAN fixed-IP fakes that are up (`mac=` for one with no name on the router) |
 | `AIOUBUS_LIVE_EXPECT_WIFI` | `mac=name,...` of the Wi-Fi fakes that are up |
@@ -75,6 +78,8 @@ account. Together they cover:
 - root on a stock router (`luci_parity`): `neighbor` reports the `REACHABLE`
   entries of the IPv4 neighbour table, which is what Home Assistant's `luci`
   integration shows, and `arp` is `not_installed`
+- the `hass` account without `rpcd-mod-luci` (`wifi_without_luci`): only Wi-Fi
+  clients, with names from the lease file, and statuses that name the package
 - the old HA docs ACL: names from the dnsmasq lease file although
   `uci get dhcp` is denied, and Wi-Fi presence through the hostapd fallback
 - LAN DHCP fakes appear in `getHostHints` with an IPv4 address and their
@@ -231,9 +236,12 @@ addresses, nothing else. `test_live_session_expiry_relogin` waits for the
 router to expire a session and stays live-only.
 
 **Test the OpenWrt package:** `./real_test/lab.sh package` builds
-`rpcd-acl-aioubus` with `openwrt/build.sh` (Docker, OpenWrt SDK), installs
-it on the router, checks the `hass` user, the login and the ACL, and runs
-the `hass` account's live scenarios. The package stays installed.
+`rpcd-acl-aioubus` with `openwrt/build.sh` (Docker, OpenWrt SDK) and installs
+it over the setup block. It then removes the package and everything the block
+created, installs the package again, checks the `hass` user, the login, the
+ACL and the wrapper, and runs the same live tests as `lab.sh test`. The
+package stays installed until `lab.sh accounts` or `lab.sh up` brings the
+setup block back.
 
 **Capture fixtures:** `./real_test/lab.sh capture` brings the fakes up and
 runs `scripts/capture_fixtures.py` against the lab, over uhttpd and then

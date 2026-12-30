@@ -21,6 +21,7 @@ from aioubus import (
     HostapdClient,
     HostHint,
     Neighbor,
+    PresenceInput,
     PresenceSource,
     UbusCallError,
     UbusClient,
@@ -428,6 +429,40 @@ async def restricted_acl_presence(lab: Lab) -> None:
             assert hostname.partition(".")[0] in expect.names(mac, name), result.clients[mac]
 
 
+# -- the same account on a router without rpcd-mod-luci ------------------------
+
+
+async def wifi_without_luci(lab: Lab) -> None:
+    # rpcd-acl-aioubus can't depend on rpcd-mod-luci (another feed). Without
+    # it the LAN devices are unknown: Wi-Fi clients only, with their names
+    # from the lease file, and the statuses name the missing package.
+    client, expect = lab.client, lab.expect
+    assert "luci-rpc" not in await client.list_object_names()
+    result = await client.get_presence()
+    await client.get_presence()
+    assert lab.logins() == 1, lab.logins()
+    caps = await client.check_capabilities()
+    luci_inputs = (
+        PresenceInput.HOST_HINTS,
+        PresenceInput.DHCP_LEASES,
+        PresenceInput.NETWORK_DEVICES,
+    )
+    for status in (result.status, caps):
+        for name in luci_inputs:
+            assert status.inputs[name].reason is CapabilityReason.NOT_INSTALLED, status
+            assert status.inputs[name].package == "rpcd-mod-luci", status
+        for source in (PresenceSource.ARP, PresenceSource.NEIGHBOR):
+            assert status.sources[source].reason is CapabilityReason.MISSING_DEPENDENCY, status
+            assert status.sources[source].missing == {PresenceInput.NETWORK_DEVICES}, status
+        if expect.wifi:
+            assert status.sources[PresenceSource.WIFI].reason is CapabilityReason.OK, status
+    assert all(c.sources == {"wifi"} for c in result.clients.values())
+    assert expect.wifi.keys() <= result.clients.keys()
+    leases = {lease.mac: lease.hostname for lease in await client.get_dnsmasq_leases()}
+    for mac in expect.wifi:
+        assert result.clients[mac].hostname == leases.get(mac), result.clients[mac]
+
+
 # -- the ACL from Home Assistant's docs before aioubus 0.6 --------------------
 
 
@@ -477,7 +512,9 @@ SCENARIOS: dict[str, dict[str, Scenario]] = {
     "acl": {
         f.__name__: f for f in (restricted_acl, restricted_acl_arp_scan, restricted_acl_presence)
     },
+    "noluci": {f.__name__: f for f in (wifi_without_luci,)},
     "legacy": {f.__name__: f for f in (legacy_acl,)},
 }
 """Scenarios per account: root, root on a stock router (no ``aioubus`` group, no
-``arp-scan``), the ``openwrt/setup.sh`` account, the old-docs account."""
+``arp-scan``), the ``openwrt/setup.sh`` or package account, the same one without
+``rpcd-mod-luci``, the old-docs account."""

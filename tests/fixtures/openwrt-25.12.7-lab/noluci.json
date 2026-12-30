@@ -1,0 +1,782 @@
+{
+ "source": "recorded from OpenWrt 25.12.7 (real_test/ QEMU lab, HTTP)",
+ "username": "hass",
+ "expect": {
+  "lan": {
+   "00:11:32:a1:00:01": "nas",
+   "00:17:88:a1:00:02": "hue-bridge",
+   "dc:a6:32:a1:00:03": "raspberrypi",
+   "00:0e:58:a1:00:04": "sonos-wired",
+   "02:00:00:a1:00:05": "desktop",
+   "9c:8e:cd:a1:00:08": "",
+   "a8:23:fe:a1:00:09": "tv",
+   "02:00:00:a1:00:0a": "game-console",
+   "02:00:00:a1:00:0b": "",
+   "02:00:00:a1:00:0c": "",
+   "02:00:00:a1:00:0d": "",
+   "02:00:00:a1:00:0e": "",
+   "02:00:00:a1:00:0f": ""
+  },
+  "fixed": {
+   "00:80:77:a1:00:06": "",
+   "02:00:00:a1:00:07": "homeserver",
+   "02:00:00:a1:00:10": "",
+   "02:00:00:a1:00:11": "",
+   "02:00:00:a1:00:12": "",
+   "02:00:00:a1:00:13": "",
+   "02:00:00:a1:00:14": "",
+   "02:00:00:a1:00:15": "switch",
+   "02:00:00:a1:00:16": "pihole",
+   "02:00:00:a1:00:17": "hypervisor",
+   "02:00:00:a1:00:18": "dev-box",
+   "02:00:00:a1:00:19": "backup-nas"
+  },
+  "wifi": {
+   "f0:18:98:b2:00:01": "iphone",
+   "02:5a:3c:b2:00:02": "android",
+   "02:00:00:b2:00:03": "laptop",
+   "24:0a:c4:b2:00:04": "esp32-sensor",
+   "18:b4:30:b2:00:05": "nest-thermostat"
+  },
+  "ipv6": {
+   "00:11:32:a1:00:01": "dhcp:nas",
+   "00:17:88:a1:00:02": "ll",
+   "dc:a6:32:a1:00:03": "slaac",
+   "02:00:00:a1:00:05": "temp",
+   "00:80:77:a1:00:06": "slaac",
+   "02:00:00:a1:00:07": "dhcp:homeserver",
+   "9c:8e:cd:a1:00:08": "dhcp-noname",
+   "02:00:00:a1:00:0a": "dhcp-noname",
+   "02:00:00:a1:00:0c": "ll",
+   "02:00:00:a1:00:0d": "slaac",
+   "02:00:00:a1:00:0e": "temp",
+   "02:00:00:a1:00:0f": "dhcp:voip-phone",
+   "02:00:00:a1:00:11": "ll",
+   "02:00:00:a1:00:12": "temp",
+   "02:00:00:a1:00:13": "dhcp:nvr",
+   "02:00:00:a1:00:14": "dhcp-noname",
+   "02:00:00:a1:00:16": "ll",
+   "02:00:00:a1:00:17": "slaac",
+   "02:00:00:a1:00:18": "temp",
+   "02:00:00:a1:00:19": "dhcp-noname",
+   "02:00:00:c3:00:01": "ll",
+   "02:00:00:c3:00:02": "slaac",
+   "02:00:00:c3:00:03": "temp",
+   "02:00:00:c3:00:04": "dhcp:v6-server",
+   "02:00:00:c3:00:05": "dhcp-noname"
+  },
+  "arp_scan": true,
+  "stock_root": false
+ },
+ "scenarios": {
+  "wifi_without_luci": [
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "list"
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":[\"container\",\"dhcp\",\"dnsmasq\",\"dnsmasq.dns\",\"file\",\"hostapd\",\"hostapd-auth\",\"hostapd.phy0-ap0\",\"hotplug.button\",\"hotplug.dhcp\",\"hotplug.ieee80211\",\"hotplug.iface\",\"hotplug.leds\",\"hotplug.neigh\",\"hotplug.net\",\"hotplug.ntp\",\"hotplug.tftp\",\"iwinfo\",\"log\",\"luci\",\"network\",\"network.device\",\"network.interface\",\"network.interface.lan\",\"network.interface.loopback\",\"network.interface.wan\",\"network.interface.wan6\",\"network.rrdns\",\"network.wireless\",\"odhcp6c.eth1\",\"rc\",\"rpc-sys\",\"service\",\"session\",\"system\",\"uci\",\"wpa_supplicant\",\"wpa_supplicant.phy1-sta0\",\"wpa_supplicant.phy2-sta0\",\"wpa_supplicant.phy3-sta0\",\"wpa_supplicant.phy4-sta0\",\"wpa_supplicant.phy5-sta0\"]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000000",
+      "session",
+      "login",
+      {
+       "username": "hass",
+       "password": "<redacted>"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":[0,{\"ubus_rpc_session\":\"00000000000000000000000000000001\",\"timeout\":300,\"expires\":299,\"acls\":{\"access-group\":{\"aioubus\":[\"read\"]},\"file\":{\"/sbin/ip -4 neigh show\":[\"exec\"],\"/sbin/ip -6 neigh show\":[\"exec\"],\"/tmp/dhcp.leases\":[\"read\"],\"/usr/libexec/aioubus-arp-scan\":[\"exec\"]},\"ubus\":{\"dhcp\":[\"ipv4leases\"],\"file\":[\"read\",\"exec\"],\"hostapd.*\":[\"get_clients\"],\"iwinfo\":[\"assoclist\"],\"luci-rpc\":[\"getHostHints\",\"getDHCPLeases\",\"getNetworkDevices\",\"getBoardJSON\"],\"system\":[\"board\"],\"uci\":[\"get\"]},\"uci\":{\"dhcp\":[\"read\"],\"firewall\":[\"read\"]}},\"data\":{\"username\":\"hass\"}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 3,
+     "method": "list"
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":[\"container\",\"dhcp\",\"dnsmasq\",\"dnsmasq.dns\",\"file\",\"hostapd\",\"hostapd-auth\",\"hostapd.phy0-ap0\",\"hotplug.button\",\"hotplug.dhcp\",\"hotplug.ieee80211\",\"hotplug.iface\",\"hotplug.leds\",\"hotplug.neigh\",\"hotplug.net\",\"hotplug.ntp\",\"hotplug.tftp\",\"iwinfo\",\"log\",\"luci\",\"network\",\"network.device\",\"network.interface\",\"network.interface.lan\",\"network.interface.loopback\",\"network.interface.wan\",\"network.interface.wan6\",\"network.rrdns\",\"network.wireless\",\"odhcp6c.eth1\",\"rc\",\"rpc-sys\",\"service\",\"session\",\"system\",\"uci\",\"wpa_supplicant\",\"wpa_supplicant.phy1-sta0\",\"wpa_supplicant.phy2-sta0\",\"wpa_supplicant.phy3-sta0\",\"wpa_supplicant.phy4-sta0\",\"wpa_supplicant.phy5-sta0\"]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 9,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "iwinfo",
+      "assoclist",
+      {
+       "device": "phy0-ap0"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":[0,{\"results\":[{\"mac\":\"02:5A:3C:B2:00:02\",\"signal\":-20,\"signal_avg\":-20,\"noise\":0,\"inactive\":18630,\"connected_time\":6924,\"thr\":750,\"authorized\":true,\"authenticated\":true,\"preamble\":\"short\",\"wme\":true,\"mfp\":false,\"tdls\":false,\"mesh llid\":0,\"mesh plid\":0,\"mesh plink\":\"\",\"mesh local PS\":\"\",\"mesh peer PS\":\"\",\"mesh non-peer PS\":\"\",\"rx\":{\"drop_misc\":0,\"packets\":244,\"bytes\":8032,\"ht\":true,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":7200,\"mcs\":0,\"40mhz\":false,\"short_gi\":true},\"tx\":{\"failed\":0,\"retries\":0,\"packets\":5,\"bytes\":538,\"ht\":false,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":1000}},{\"mac\":\"18:B4:30:B2:00:05\",\"signal\":-20,\"signal_avg\":-20,\"noise\":0,\"inactive\":17350,\"connected_time\":6923,\"thr\":750,\"authorized\":true,\"authenticated\":true,\"preamble\":\"short\",\"wme\":true,\"mfp\":false,\"tdls\":false,\"mesh llid\":0,\"mesh plid\":0,\"mesh plink\":\"\",\"mesh local PS\":\"\",\"mesh peer PS\":\"\",\"mesh non-peer PS\":\"\",\"rx\":{\"drop_misc\":0,\"packets\":244,\"bytes\":8032,\"ht\":true,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":7200,\"mcs\":0,\"40mhz\":false,\"short_gi\":true},\"tx\":{\"failed\":0,\"retries\":0,\"packets\":5,\"bytes\":538,\"ht\":false,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":1000}},{\"mac\":\"02:00:00:B2:00:03\",\"signal\":-20,\"signal_avg\":-20,\"noise\":0,\"inactive\":17350,\"connected_time\":6922,\"thr\":750,\"authorized\":true,\"authenticated\":true,\"preamble\":\"short\",\"wme\":true,\"mfp\":false,\"tdls\":false,\"mesh llid\":0,\"mesh plid\":0,\"mesh plink\":\"\",\"mesh local PS\":\"\",\"mesh peer PS\":\"\",\"mesh non-peer PS\":\"\",\"rx\":{\"drop_misc\":0,\"packets\":244,\"bytes\":8032,\"ht\":true,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":7200,\"mcs\":0,\"40mhz\":false,\"short_gi\":true},\"tx\":{\"failed\":0,\"retries\":0,\"packets\":5,\"bytes\":538,\"ht\":false,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":1000}},{\"mac\":\"F0:18:98:B2:00:01\",\"signal\":-20,\"signal_avg\":-20,\"noise\":0,\"inactive\":16070,\"connected_time\":6922,\"thr\":750,\"authorized\":true,\"authenticated\":true,\"preamble\":\"short\",\"wme\":true,\"mfp\":false,\"tdls\":false,\"mesh llid\":0,\"mesh plid\":0,\"mesh plink\":\"\",\"mesh local PS\":\"\",\"mesh peer PS\":\"\",\"mesh non-peer PS\":\"\",\"rx\":{\"drop_misc\":0,\"packets\":244,\"bytes\":8032,\"ht\":true,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":7200,\"mcs\":0,\"40mhz\":false,\"short_gi\":true},\"tx\":{\"failed\":0,\"retries\":0,\"packets\":5,\"bytes\":538,\"ht\":false,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":1000}},{\"mac\":\"24:0A:C4:B2:00:04\",\"signal\":-20,\"signal_avg\":-20,\"noise\":0,\"inactive\":15430,\"connected_time\":6921,\"thr\":750,\"authorized\":true,\"authenticated\":true,\"preamble\":\"short\",\"wme\":true,\"mfp\":false,\"tdls\":false,\"mesh llid\":0,\"mesh plid\":0,\"mesh plink\":\"\",\"mesh local PS\":\"\",\"mesh peer PS\":\"\",\"mesh non-peer PS\":\"\",\"rx\":{\"drop_misc\":0,\"packets\":244,\"bytes\":8032,\"ht\":true,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":7200,\"mcs\":0,\"40mhz\":false,\"short_gi\":true},\"tx\":{\"failed\":0,\"retries\":0,\"packets\":5,\"bytes\":538,\"ht\":false,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":1000}}]}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 4,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "luci-rpc",
+      "getNetworkDevices",
+      {}
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":4,\"error\":{\"code\":-32000,\"message\":\"Object not found\"}}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 5,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "uci",
+      "get",
+      {
+       "config": "firewall",
+       "type": "zone"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":5,\"result\":[0,{\"values\":{\"cfg02dc81\":{\".anonymous\":true,\".type\":\"zone\",\".name\":\"cfg02dc81\",\".index\":1,\"name\":\"lan\",\"network\":[\"lan\"],\"input\":\"ACCEPT\",\"output\":\"ACCEPT\",\"forward\":\"ACCEPT\"},\"cfg03dc81\":{\".anonymous\":true,\".type\":\"zone\",\".name\":\"cfg03dc81\",\".index\":2,\"name\":\"wan\",\"network\":[\"wan\",\"wan6\"],\"input\":\"REJECT\",\"output\":\"ACCEPT\",\"forward\":\"DROP\",\"masq\":\"1\",\"mtu_fix\":\"1\"}}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 6,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "luci-rpc",
+      "getHostHints",
+      {}
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":6,\"error\":{\"code\":-32000,\"message\":\"Object not found\"}}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 7,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "luci-rpc",
+      "getDHCPLeases",
+      {}
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":7,\"error\":{\"code\":-32000,\"message\":\"Object not found\"}}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 8,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "file",
+      "exec",
+      {
+       "command": "/sbin/ip",
+       "params": [
+        "-4",
+        "neigh",
+        "show"
+       ]
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":8,\"result\":[0,{\"code\":0,\"stdout\":\"192.168.77.121 dev br-lan lladdr 00:11:32:a1:00:01 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.66 dev br-lan lladdr 02:00:00:a1:00:11 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.140 dev br-lan lladdr dc:a6:32:a1:00:03 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.73 dev br-lan lladdr 02:00:00:a1:00:18 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.147 dev br-lan lladdr 00:0e:58:a1:00:04 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.68 dev br-lan lladdr 02:00:00:a1:00:13 ref 1 used 0/0/0 probes 1 REACHABLE\\n10.0.2.3 dev eth1 lladdr 52:55:0a:00:02:03 used 0/0/0 probes 1 STALE\\n192.168.77.128 dev br-lan lladdr 02:00:00:a1:00:0b ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.70 dev br-lan lladdr 02:00:00:a1:00:15 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.127 dev br-lan lladdr 02:00:00:a1:00:0a used 0/0/0 probes 1 STALE\\n192.168.77.130 dev br-lan lladdr 02:00:00:a1:00:0d ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.56 dev br-lan lladdr 02:00:00:a1:00:07 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.55 dev br-lan lladdr 00:80:77:a1:00:06 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.132 dev br-lan lladdr 02:00:00:a1:00:0f ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.65 dev br-lan lladdr 02:00:00:a1:00:10 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.213 dev br-lan lladdr a8:23:fe:a1:00:09 used 0/0/0 probes 1 STALE\\n192.168.77.242 dev br-lan lladdr 00:17:88:a1:00:02 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.134 dev br-lan lladdr 9c:8e:cd:a1:00:08 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.67 dev br-lan lladdr 02:00:00:a1:00:12 ref 1 used 0/0/0 probes 1 REACHABLE\\n10.0.2.2 dev eth1 lladdr 52:55:0a:00:02:02 used 0/0/0 probes 1 STALE\\n192.168.77.72 dev br-lan lladdr 02:00:00:a1:00:17 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.69 dev br-lan lladdr 02:00:00:a1:00:14 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.122 dev br-lan lladdr 02:00:00:a1:00:05 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.71 dev br-lan lladdr 02:00:00:a1:00:16 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.129 dev br-lan lladdr 02:00:00:a1:00:0c ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.74 dev br-lan lladdr 02:00:00:a1:00:19 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.131 dev br-lan lladdr 02:00:00:a1:00:0e ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.2 dev br-lan lladdr 12:c5:7c:d6:6d:9c ref 1 used 0/0/0 probes 1 REACHABLE\\n\"}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 10,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "uci",
+      "get",
+      {
+       "config": "network",
+       "type": "interface"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":10,\"result\":[6]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 11,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "luci-rpc",
+      "getBoardJSON",
+      {}
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":11,\"error\":{\"code\":-32000,\"message\":\"Object not found\"}}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 12,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "file",
+      "exec",
+      {
+       "command": "/sbin/ip",
+       "params": [
+        "-6",
+        "neigh",
+        "show"
+       ]
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":12,\"result\":[0,{\"code\":0,\"stdout\":\"fe80::ff:fea1:19 dev br-lan lladdr 02:00:00:a1:00:19 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:4120:be62:81e5:ebe5 dev br-lan lladdr 02:00:00:a1:00:05 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:a45:9905:6a5e:e923 dev br-lan lladdr 02:00:00:a1:00:12 ref 1 used 0/0/0 probes 1 DELAY\\nfe80::dea6:32ff:fea1:3 dev br-lan lladdr dc:a6:32:a1:00:03 ref 1 used 0/0/0 probes 1 REACHABLE\\nfe80::ff:fea1:e dev br-lan lladdr 02:00:00:a1:00:0e used 0/0/0 probes 1 STALE\\nfe80::ff:fea1:16 dev br-lan lladdr 02:00:00:a1:00:16 ref 1 used 0/0/0 probes 1 DELAY\\nfdaa:f249:fa87::bed dev br-lan lladdr 02:00:00:a1:00:0a used 0/0/0 probes 1 STALE\\nfe80::ff:fec3:5 dev br-lan lladdr 02:00:00:c3:00:05 ref 1 used 0/0/0 probes 1 REACHABLE\\nfe80::ff:fea1:13 dev br-lan lladdr 02:00:00:a1:00:13 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:838e:5d82:d2d1:2f91 dev br-lan lladdr 02:00:00:a1:00:12 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87::ff:fec3:2 dev br-lan lladdr 02:00:00:c3:00:02 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87::5ed dev br-lan lladdr 02:00:00:c3:00:05 ref 1 used 0/0/0 probes 1 DELAY\\nfe80::ff:fec3:2 dev br-lan lladdr 02:00:00:c3:00:02 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87::ced dev br-lan lladdr 02:00:00:a1:00:14 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:fb28:d31f:a3b6:c3c5 dev br-lan lladdr 02:00:00:a1:00:12 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87:0:e017:8baa:93d7:8a1 dev br-lan lladdr 02:00:00:c3:00:03 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:eb0e:e3ee:de1f:b2e4 dev br-lan lladdr 02:00:00:c3:00:03 used 0/0/0 probes 1 STALE\\nfe80::ff:fea1:18 dev br-lan lladdr 02:00:00:a1:00:18 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87::ff:fea1:d dev br-lan lladdr 02:00:00:a1:00:0d ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:38ae:7247:759c:29db dev br-lan lladdr 02:00:00:a1:00:05 used 0/0/0 probes 1 STALE\\nfe80::ff:fea1:5 dev br-lan lladdr 02:00:00:a1:00:05 ref 1 used 0/0/0 probes 1 REACHABLE\\nfe80::ff:fea1:d dev br-lan lladdr 02:00:00:a1:00:0d ref 1 used 0/0/0 probes 1 DELAY\\nfdaa:f249:fa87:0:d987:a924:ae19:f684 dev br-lan lladdr 02:00:00:a1:00:12 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87::ded dev br-lan lladdr 02:00:00:a1:00:19 ref 1 used 0/0/0 probes 1 DELAY\\nfdaa:f249:fa87:0:280:77ff:fea1:6 dev br-lan lladdr 00:80:77:a1:00:06 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87:0:1e26:7778:9799:c3a6 dev br-lan lladdr 02:00:00:a1:00:18 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87::e8f dev br-lan lladdr 9c:8e:cd:a1:00:08 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:64ff:add2:9a59:21e4 dev br-lan lladdr 02:00:00:a1:00:0e used 0/0/0 probes 1 STALE\\nfe80::280:77ff:fea1:6 dev br-lan lladdr 00:80:77:a1:00:06 ref 1 used 0/0/0 probes 1 REACHABLE\\nfe80::ff:fea1:a dev br-lan lladdr 02:00:00:a1:00:0a used 0/0/0 probes 1 STALE\\nfe80::ff:fec3:4 dev br-lan lladdr 02:00:00:c3:00:04 ref 1 used 0/0/0 probes 1 DELAY\\nfe80::ff:fea1:12 dev br-lan lladdr 02:00:00:a1:00:12 used 0/0/0 probes 1 STALE\\nfe80::217:88ff:fea1:2 dev br-lan lladdr 00:17:88:a1:00:02 ref 1 used 0/0/0 probes 1 DELAY\\nfe80::9e8e:cdff:fea1:8 dev br-lan lladdr 9c:8e:cd:a1:00:08 ref 1 used 0/0/0 probes 1 DELAY\\nfdaa:f249:fa87:0:9c06:b3c:fdf6:6b1d dev br-lan lladdr 02:00:00:a1:00:18 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87::c60 dev br-lan lladdr 00:11:32:a1:00:01 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87::ff:fea1:17 dev br-lan lladdr 02:00:00:a1:00:17 ref 1 used 0/0/0 probes 1 DELAY\\nfe80::ff:fea1:7 dev br-lan lladdr 02:00:00:a1:00:07 ref 1 used 0/0/0 probes 1 DELAY\\nfe80::2 dev eth1 lladdr 52:56:00:00:00:02 router used 0/0/0 probes 0 STALE\\nfdaa:f249:fa87:0:e783:5768:63c4:8198 dev br-lan lladdr 02:00:00:a1:00:0e used 0/0/0 probes 1 STALE\\nfe80::ff:fec3:1 dev br-lan lladdr 02:00:00:c3:00:01 used 0/0/0 probes 1 STALE\\nfe80::ff:fea1:f dev br-lan lladdr 02:00:00:a1:00:0f ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87::1ed dev br-lan lladdr 02:00:00:c3:00:04 used 0/0/0 probes 1 STALE\\nfe80::211:32ff:fea1:1 dev br-lan lladdr 00:11:32:a1:00:01 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87:0:8c5a:b068:4274:b7c6 dev br-lan lladdr 02:00:00:a1:00:0e used 0/0/0 probes 1 STALE\\nfe80::ff:fea1:17 dev br-lan lladdr 02:00:00:a1:00:17 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:2336:6a6d:3e54:2ab1 dev br-lan lladdr 02:00:00:a1:00:05 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87:0:45fa:4f80:d85b:9e03 dev br-lan lladdr 02:00:00:a1:00:18 used 0/0/0 probes 1 STALE\\nfe80::ff:fea1:c dev br-lan lladdr 02:00:00:a1:00:0c ref 1 used 0/0/0 probes 1 DELAY\\nfdaa:f249:fa87::bee dev br-lan lladdr 02:00:00:a1:00:0f ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:3633:8996:e1e6:9630 dev br-lan lladdr 02:00:00:a1:00:18 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87:0:9f3c:c677:5525:dc05 dev br-lan lladdr 02:00:00:c3:00:03 used 0/0/0 probes 1 STALE\\nfe80::ff:fea1:14 dev br-lan lladdr 02:00:00:a1:00:14 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:4098:c33f:37e9:ff9b dev br-lan lladdr 02:00:00:a1:00:12 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87:0:a9fd:fe98:a9e2:ceed dev br-lan lladdr 02:00:00:a1:00:18 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87::2ed dev br-lan lladdr 02:00:00:a1:00:07 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:ea5a:618a:29d9:8f9e dev br-lan lladdr 02:00:00:a1:00:0e ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:382a:bbe:c79b:3121 dev br-lan lladdr 02:00:00:a1:00:0e used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87::9ed dev br-lan lladdr 02:00:00:a1:00:13 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:9530:f640:122f:b2da dev br-lan lladdr 02:00:00:a1:00:18 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87:0:2f57:aa21:c65:4b94 dev br-lan lladdr 02:00:00:c3:00:03 used 0/0/0 probes 1 STALE\\nfe80::ff:fec3:3 dev br-lan lladdr 02:00:00:c3:00:03 ref 1 used 0/0/0 probes 1 REACHABLE\\nfe80::ff:fea1:11 dev br-lan lladdr 02:00:00:a1:00:11 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:dea6:32ff:fea1:3 dev br-lan lladdr dc:a6:32:a1:00:03 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87:0:3ef7:1eca:b724:4cf2 dev br-lan lladdr 02:00:00:a1:00:05 used 0/0/0 probes 1 STALE\\n\"}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 13,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "uci",
+      "get",
+      {
+       "config": "dhcp",
+       "type": "dnsmasq"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":13,\"result\":[0,{\"values\":{\"cfg01411c\":{\".anonymous\":true,\".type\":\"dnsmasq\",\".name\":\"cfg01411c\",\".index\":0,\"domainneeded\":\"1\",\"boguspriv\":\"1\",\"filterwin2k\":\"0\",\"localise_queries\":\"1\",\"rebind_protection\":\"1\",\"rebind_localhost\":\"1\",\"local\":\"/lan/\",\"domain\":\"lan\",\"expandhosts\":\"1\",\"nonegcache\":\"0\",\"cachesize\":\"1000\",\"authoritative\":\"1\",\"readethers\":\"1\",\"leasefile\":\"/tmp/dhcp.leases\",\"resolvfile\":\"/tmp/resolv.conf.d/resolv.conf.auto\",\"nonwildcard\":\"1\",\"localservice\":\"1\",\"ednspacket_max\":\"1232\",\"filter_aaaa\":\"0\",\"filter_a\":\"0\"}}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 14,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "file",
+      "read",
+      {
+       "path": "/tmp/dhcp.leases"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":14,\"result\":[0,{\"data\":\"1798688418 02:00:00:a1:00:0f 192.168.77.132 * 01:02:00:00:a1:00:0f\\n1798688414 02:00:00:a1:00:0e 192.168.77.131 * 01:02:00:00:a1:00:0e\\n1798688410 02:00:00:a1:00:0d 192.168.77.130 * 01:02:00:00:a1:00:0d\\n1798688405 02:00:00:a1:00:0c 192.168.77.129 * 01:02:00:00:a1:00:0c\\n1798688405 02:00:00:a1:00:0b 192.168.77.128 * 01:02:00:00:a1:00:0b\\n1798688402 02:00:00:a1:00:0a 192.168.77.127 game-console 01:02:00:00:a1:00:0a\\n1798688402 9c:8e:cd:a1:00:08 192.168.77.134 * 01:9c:8e:cd:a1:00:08\\n1798688392 02:00:00:a1:00:05 192.168.77.122 desktop 01:02:00:00:a1:00:05\\n1798688388 00:0e:58:a1:00:04 192.168.77.147 sonos-wired 01:00:0e:58:a1:00:04\\n1798688385 dc:a6:32:a1:00:03 192.168.77.140 raspberrypi 01:dc:a6:32:a1:00:03\\n1798688381 00:17:88:a1:00:02 192.168.77.242 hue-bridge 01:00:17:88:a1:00:02\\n1798688378 00:11:32:a1:00:01 192.168.77.121 nas 01:00:11:32:a1:00:01\\n1798688402 a8:23:fe:a1:00:09 192.168.77.213 tv 01:a8:23:fe:a1:00:09\\n\"}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 15,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "file",
+      "exec",
+      {
+       "command": "/usr/libexec/aioubus-arp-scan",
+       "params": [
+        "--version"
+       ]
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":15,\"result\":[0,{\"code\":0,\"stdout\":\"arp-scan 1.10.0\\n\\nCopyright (C) 2005-2022 Roy Hills\\nLicense GPLv3+: GNU GPL version 3 or later <https://gnu.org/licenses/gpl.html>\\nThis is free software: you are free to change and redistribute it.\\nThere is NO WARRANTY, to the extent permitted by law.\\n\\nlibpcap version 1.10.7 (64-bit time_t, with TPACKET_V3)\\n\"}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 16,
+     "method": "list"
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":16,\"result\":[\"container\",\"dhcp\",\"dnsmasq\",\"dnsmasq.dns\",\"file\",\"hostapd\",\"hostapd-auth\",\"hostapd.phy0-ap0\",\"hotplug.button\",\"hotplug.dhcp\",\"hotplug.ieee80211\",\"hotplug.iface\",\"hotplug.leds\",\"hotplug.neigh\",\"hotplug.net\",\"hotplug.ntp\",\"hotplug.tftp\",\"iwinfo\",\"log\",\"luci\",\"network\",\"network.device\",\"network.interface\",\"network.interface.lan\",\"network.interface.loopback\",\"network.interface.wan\",\"network.interface.wan6\",\"network.rrdns\",\"network.wireless\",\"odhcp6c.eth1\",\"rc\",\"rpc-sys\",\"service\",\"session\",\"system\",\"uci\",\"wpa_supplicant\",\"wpa_supplicant.phy1-sta0\",\"wpa_supplicant.phy2-sta0\",\"wpa_supplicant.phy3-sta0\",\"wpa_supplicant.phy4-sta0\",\"wpa_supplicant.phy5-sta0\"]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 17,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "luci-rpc",
+      "getNetworkDevices",
+      {}
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":17,\"error\":{\"code\":-32000,\"message\":\"Object not found\"}}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 18,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "uci",
+      "get",
+      {
+       "config": "firewall",
+       "type": "zone"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":18,\"result\":[0,{\"values\":{\"cfg02dc81\":{\".anonymous\":true,\".type\":\"zone\",\".name\":\"cfg02dc81\",\".index\":1,\"name\":\"lan\",\"network\":[\"lan\"],\"input\":\"ACCEPT\",\"output\":\"ACCEPT\",\"forward\":\"ACCEPT\"},\"cfg03dc81\":{\".anonymous\":true,\".type\":\"zone\",\".name\":\"cfg03dc81\",\".index\":2,\"name\":\"wan\",\"network\":[\"wan\",\"wan6\"],\"input\":\"REJECT\",\"output\":\"ACCEPT\",\"forward\":\"DROP\",\"masq\":\"1\",\"mtu_fix\":\"1\"}}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 19,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "luci-rpc",
+      "getHostHints",
+      {}
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":19,\"error\":{\"code\":-32000,\"message\":\"Object not found\"}}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 20,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "luci-rpc",
+      "getDHCPLeases",
+      {}
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":20,\"error\":{\"code\":-32000,\"message\":\"Object not found\"}}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 21,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "file",
+      "exec",
+      {
+       "command": "/sbin/ip",
+       "params": [
+        "-4",
+        "neigh",
+        "show"
+       ]
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":21,\"result\":[0,{\"code\":0,\"stdout\":\"192.168.77.121 dev br-lan lladdr 00:11:32:a1:00:01 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.66 dev br-lan lladdr 02:00:00:a1:00:11 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.140 dev br-lan lladdr dc:a6:32:a1:00:03 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.73 dev br-lan lladdr 02:00:00:a1:00:18 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.147 dev br-lan lladdr 00:0e:58:a1:00:04 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.68 dev br-lan lladdr 02:00:00:a1:00:13 ref 1 used 0/0/0 probes 1 REACHABLE\\n10.0.2.3 dev eth1 lladdr 52:55:0a:00:02:03 used 0/0/0 probes 1 STALE\\n192.168.77.128 dev br-lan lladdr 02:00:00:a1:00:0b ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.70 dev br-lan lladdr 02:00:00:a1:00:15 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.127 dev br-lan lladdr 02:00:00:a1:00:0a used 0/0/0 probes 1 STALE\\n192.168.77.130 dev br-lan lladdr 02:00:00:a1:00:0d ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.56 dev br-lan lladdr 02:00:00:a1:00:07 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.55 dev br-lan lladdr 00:80:77:a1:00:06 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.132 dev br-lan lladdr 02:00:00:a1:00:0f ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.65 dev br-lan lladdr 02:00:00:a1:00:10 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.213 dev br-lan lladdr a8:23:fe:a1:00:09 used 0/0/0 probes 1 STALE\\n192.168.77.242 dev br-lan lladdr 00:17:88:a1:00:02 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.134 dev br-lan lladdr 9c:8e:cd:a1:00:08 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.67 dev br-lan lladdr 02:00:00:a1:00:12 ref 1 used 0/0/0 probes 1 REACHABLE\\n10.0.2.2 dev eth1 lladdr 52:55:0a:00:02:02 used 0/0/0 probes 1 STALE\\n192.168.77.72 dev br-lan lladdr 02:00:00:a1:00:17 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.69 dev br-lan lladdr 02:00:00:a1:00:14 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.122 dev br-lan lladdr 02:00:00:a1:00:05 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.71 dev br-lan lladdr 02:00:00:a1:00:16 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.129 dev br-lan lladdr 02:00:00:a1:00:0c ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.74 dev br-lan lladdr 02:00:00:a1:00:19 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.131 dev br-lan lladdr 02:00:00:a1:00:0e ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.2 dev br-lan lladdr 12:c5:7c:d6:6d:9c ref 1 used 0/0/0 probes 1 REACHABLE\\n\"}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 22,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "uci",
+      "get",
+      {
+       "config": "network",
+       "type": "interface"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":22,\"result\":[6]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 23,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "iwinfo",
+      "assoclist",
+      {
+       "device": "phy0-ap0"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":23,\"result\":[0,{\"results\":[{\"mac\":\"02:5A:3C:B2:00:02\",\"signal\":-20,\"signal_avg\":-20,\"noise\":0,\"inactive\":18650,\"connected_time\":6924,\"thr\":750,\"authorized\":true,\"authenticated\":true,\"preamble\":\"short\",\"wme\":true,\"mfp\":false,\"tdls\":false,\"mesh llid\":0,\"mesh plid\":0,\"mesh plink\":\"\",\"mesh local PS\":\"\",\"mesh peer PS\":\"\",\"mesh non-peer PS\":\"\",\"rx\":{\"drop_misc\":0,\"packets\":244,\"bytes\":8032,\"ht\":true,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":7200,\"mcs\":0,\"40mhz\":false,\"short_gi\":true},\"tx\":{\"failed\":0,\"retries\":0,\"packets\":5,\"bytes\":538,\"ht\":false,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":1000}},{\"mac\":\"18:B4:30:B2:00:05\",\"signal\":-20,\"signal_avg\":-20,\"noise\":0,\"inactive\":17370,\"connected_time\":6923,\"thr\":750,\"authorized\":true,\"authenticated\":true,\"preamble\":\"short\",\"wme\":true,\"mfp\":false,\"tdls\":false,\"mesh llid\":0,\"mesh plid\":0,\"mesh plink\":\"\",\"mesh local PS\":\"\",\"mesh peer PS\":\"\",\"mesh non-peer PS\":\"\",\"rx\":{\"drop_misc\":0,\"packets\":244,\"bytes\":8032,\"ht\":true,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":7200,\"mcs\":0,\"40mhz\":false,\"short_gi\":true},\"tx\":{\"failed\":0,\"retries\":0,\"packets\":5,\"bytes\":538,\"ht\":false,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":1000}},{\"mac\":\"02:00:00:B2:00:03\",\"signal\":-20,\"signal_avg\":-20,\"noise\":0,\"inactive\":17370,\"connected_time\":6922,\"thr\":750,\"authorized\":true,\"authenticated\":true,\"preamble\":\"short\",\"wme\":true,\"mfp\":false,\"tdls\":false,\"mesh llid\":0,\"mesh plid\":0,\"mesh plink\":\"\",\"mesh local PS\":\"\",\"mesh peer PS\":\"\",\"mesh non-peer PS\":\"\",\"rx\":{\"drop_misc\":0,\"packets\":244,\"bytes\":8032,\"ht\":true,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":7200,\"mcs\":0,\"40mhz\":false,\"short_gi\":true},\"tx\":{\"failed\":0,\"retries\":0,\"packets\":5,\"bytes\":538,\"ht\":false,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":1000}},{\"mac\":\"F0:18:98:B2:00:01\",\"signal\":-20,\"signal_avg\":-20,\"noise\":0,\"inactive\":16090,\"connected_time\":6922,\"thr\":750,\"authorized\":true,\"authenticated\":true,\"preamble\":\"short\",\"wme\":true,\"mfp\":false,\"tdls\":false,\"mesh llid\":0,\"mesh plid\":0,\"mesh plink\":\"\",\"mesh local PS\":\"\",\"mesh peer PS\":\"\",\"mesh non-peer PS\":\"\",\"rx\":{\"drop_misc\":0,\"packets\":244,\"bytes\":8032,\"ht\":true,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":7200,\"mcs\":0,\"40mhz\":false,\"short_gi\":true},\"tx\":{\"failed\":0,\"retries\":0,\"packets\":5,\"bytes\":538,\"ht\":false,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":1000}},{\"mac\":\"24:0A:C4:B2:00:04\",\"signal\":-20,\"signal_avg\":-20,\"noise\":0,\"inactive\":15450,\"connected_time\":6921,\"thr\":750,\"authorized\":true,\"authenticated\":true,\"preamble\":\"short\",\"wme\":true,\"mfp\":false,\"tdls\":false,\"mesh llid\":0,\"mesh plid\":0,\"mesh plink\":\"\",\"mesh local PS\":\"\",\"mesh peer PS\":\"\",\"mesh non-peer PS\":\"\",\"rx\":{\"drop_misc\":0,\"packets\":244,\"bytes\":8032,\"ht\":true,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":7200,\"mcs\":0,\"40mhz\":false,\"short_gi\":true},\"tx\":{\"failed\":0,\"retries\":0,\"packets\":5,\"bytes\":538,\"ht\":false,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":1000}}]}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 24,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "file",
+      "exec",
+      {
+       "command": "/sbin/ip",
+       "params": [
+        "-6",
+        "neigh",
+        "show"
+       ]
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":24,\"result\":[0,{\"code\":0,\"stdout\":\"fe80::ff:fea1:19 dev br-lan lladdr 02:00:00:a1:00:19 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:4120:be62:81e5:ebe5 dev br-lan lladdr 02:00:00:a1:00:05 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:a45:9905:6a5e:e923 dev br-lan lladdr 02:00:00:a1:00:12 ref 1 used 0/0/0 probes 1 DELAY\\nfe80::dea6:32ff:fea1:3 dev br-lan lladdr dc:a6:32:a1:00:03 ref 1 used 0/0/0 probes 1 REACHABLE\\nfe80::ff:fea1:e dev br-lan lladdr 02:00:00:a1:00:0e used 0/0/0 probes 1 STALE\\nfe80::ff:fea1:16 dev br-lan lladdr 02:00:00:a1:00:16 ref 1 used 0/0/0 probes 1 DELAY\\nfdaa:f249:fa87::bed dev br-lan lladdr 02:00:00:a1:00:0a used 0/0/0 probes 1 STALE\\nfe80::ff:fec3:5 dev br-lan lladdr 02:00:00:c3:00:05 ref 1 used 0/0/0 probes 1 REACHABLE\\nfe80::ff:fea1:13 dev br-lan lladdr 02:00:00:a1:00:13 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:838e:5d82:d2d1:2f91 dev br-lan lladdr 02:00:00:a1:00:12 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87::ff:fec3:2 dev br-lan lladdr 02:00:00:c3:00:02 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87::5ed dev br-lan lladdr 02:00:00:c3:00:05 ref 1 used 0/0/0 probes 1 DELAY\\nfe80::ff:fec3:2 dev br-lan lladdr 02:00:00:c3:00:02 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87::ced dev br-lan lladdr 02:00:00:a1:00:14 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:fb28:d31f:a3b6:c3c5 dev br-lan lladdr 02:00:00:a1:00:12 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87:0:e017:8baa:93d7:8a1 dev br-lan lladdr 02:00:00:c3:00:03 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:eb0e:e3ee:de1f:b2e4 dev br-lan lladdr 02:00:00:c3:00:03 used 0/0/0 probes 1 STALE\\nfe80::ff:fea1:18 dev br-lan lladdr 02:00:00:a1:00:18 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87::ff:fea1:d dev br-lan lladdr 02:00:00:a1:00:0d ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:38ae:7247:759c:29db dev br-lan lladdr 02:00:00:a1:00:05 used 0/0/0 probes 1 STALE\\nfe80::ff:fea1:5 dev br-lan lladdr 02:00:00:a1:00:05 ref 1 used 0/0/0 probes 1 REACHABLE\\nfe80::ff:fea1:d dev br-lan lladdr 02:00:00:a1:00:0d ref 1 used 0/0/0 probes 1 DELAY\\nfdaa:f249:fa87:0:d987:a924:ae19:f684 dev br-lan lladdr 02:00:00:a1:00:12 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87::ded dev br-lan lladdr 02:00:00:a1:00:19 ref 1 used 0/0/0 probes 1 DELAY\\nfdaa:f249:fa87:0:280:77ff:fea1:6 dev br-lan lladdr 00:80:77:a1:00:06 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87:0:1e26:7778:9799:c3a6 dev br-lan lladdr 02:00:00:a1:00:18 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87::e8f dev br-lan lladdr 9c:8e:cd:a1:00:08 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:64ff:add2:9a59:21e4 dev br-lan lladdr 02:00:00:a1:00:0e used 0/0/0 probes 1 STALE\\nfe80::280:77ff:fea1:6 dev br-lan lladdr 00:80:77:a1:00:06 ref 1 used 0/0/0 probes 1 REACHABLE\\nfe80::ff:fea1:a dev br-lan lladdr 02:00:00:a1:00:0a used 0/0/0 probes 1 STALE\\nfe80::ff:fec3:4 dev br-lan lladdr 02:00:00:c3:00:04 ref 1 used 0/0/0 probes 1 DELAY\\nfe80::ff:fea1:12 dev br-lan lladdr 02:00:00:a1:00:12 used 0/0/0 probes 1 STALE\\nfe80::217:88ff:fea1:2 dev br-lan lladdr 00:17:88:a1:00:02 ref 1 used 0/0/0 probes 1 DELAY\\nfe80::9e8e:cdff:fea1:8 dev br-lan lladdr 9c:8e:cd:a1:00:08 ref 1 used 0/0/0 probes 1 DELAY\\nfdaa:f249:fa87:0:9c06:b3c:fdf6:6b1d dev br-lan lladdr 02:00:00:a1:00:18 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87::c60 dev br-lan lladdr 00:11:32:a1:00:01 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87::ff:fea1:17 dev br-lan lladdr 02:00:00:a1:00:17 ref 1 used 0/0/0 probes 1 DELAY\\nfe80::ff:fea1:7 dev br-lan lladdr 02:00:00:a1:00:07 ref 1 used 0/0/0 probes 1 DELAY\\nfe80::2 dev eth1 lladdr 52:56:00:00:00:02 router used 0/0/0 probes 0 STALE\\nfdaa:f249:fa87:0:e783:5768:63c4:8198 dev br-lan lladdr 02:00:00:a1:00:0e used 0/0/0 probes 1 STALE\\nfe80::ff:fec3:1 dev br-lan lladdr 02:00:00:c3:00:01 used 0/0/0 probes 1 STALE\\nfe80::ff:fea1:f dev br-lan lladdr 02:00:00:a1:00:0f ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87::1ed dev br-lan lladdr 02:00:00:c3:00:04 used 0/0/0 probes 1 STALE\\nfe80::211:32ff:fea1:1 dev br-lan lladdr 00:11:32:a1:00:01 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87:0:8c5a:b068:4274:b7c6 dev br-lan lladdr 02:00:00:a1:00:0e used 0/0/0 probes 1 STALE\\nfe80::ff:fea1:17 dev br-lan lladdr 02:00:00:a1:00:17 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:2336:6a6d:3e54:2ab1 dev br-lan lladdr 02:00:00:a1:00:05 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87:0:45fa:4f80:d85b:9e03 dev br-lan lladdr 02:00:00:a1:00:18 used 0/0/0 probes 1 STALE\\nfe80::ff:fea1:c dev br-lan lladdr 02:00:00:a1:00:0c ref 1 used 0/0/0 probes 1 DELAY\\nfdaa:f249:fa87::bee dev br-lan lladdr 02:00:00:a1:00:0f ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:3633:8996:e1e6:9630 dev br-lan lladdr 02:00:00:a1:00:18 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87:0:9f3c:c677:5525:dc05 dev br-lan lladdr 02:00:00:c3:00:03 used 0/0/0 probes 1 STALE\\nfe80::ff:fea1:14 dev br-lan lladdr 02:00:00:a1:00:14 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:4098:c33f:37e9:ff9b dev br-lan lladdr 02:00:00:a1:00:12 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87:0:a9fd:fe98:a9e2:ceed dev br-lan lladdr 02:00:00:a1:00:18 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87::2ed dev br-lan lladdr 02:00:00:a1:00:07 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:ea5a:618a:29d9:8f9e dev br-lan lladdr 02:00:00:a1:00:0e ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:382a:bbe:c79b:3121 dev br-lan lladdr 02:00:00:a1:00:0e used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87::9ed dev br-lan lladdr 02:00:00:a1:00:13 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:9530:f640:122f:b2da dev br-lan lladdr 02:00:00:a1:00:18 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87:0:2f57:aa21:c65:4b94 dev br-lan lladdr 02:00:00:c3:00:03 used 0/0/0 probes 1 STALE\\nfe80::ff:fec3:3 dev br-lan lladdr 02:00:00:c3:00:03 ref 1 used 0/0/0 probes 1 REACHABLE\\nfe80::ff:fea1:11 dev br-lan lladdr 02:00:00:a1:00:11 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:dea6:32ff:fea1:3 dev br-lan lladdr dc:a6:32:a1:00:03 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87:0:3ef7:1eca:b724:4cf2 dev br-lan lladdr 02:00:00:a1:00:05 used 0/0/0 probes 1 STALE\\n\"}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 25,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "luci-rpc",
+      "getBoardJSON",
+      {}
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":25,\"error\":{\"code\":-32000,\"message\":\"Object not found\"}}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 26,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "uci",
+      "get",
+      {
+       "config": "dhcp",
+       "type": "dnsmasq"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":26,\"result\":[0,{\"values\":{\"cfg01411c\":{\".anonymous\":true,\".type\":\"dnsmasq\",\".name\":\"cfg01411c\",\".index\":0,\"domainneeded\":\"1\",\"boguspriv\":\"1\",\"filterwin2k\":\"0\",\"localise_queries\":\"1\",\"rebind_protection\":\"1\",\"rebind_localhost\":\"1\",\"local\":\"/lan/\",\"domain\":\"lan\",\"expandhosts\":\"1\",\"nonegcache\":\"0\",\"cachesize\":\"1000\",\"authoritative\":\"1\",\"readethers\":\"1\",\"leasefile\":\"/tmp/dhcp.leases\",\"resolvfile\":\"/tmp/resolv.conf.d/resolv.conf.auto\",\"nonwildcard\":\"1\",\"localservice\":\"1\",\"ednspacket_max\":\"1232\",\"filter_aaaa\":\"0\",\"filter_a\":\"0\"}}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 27,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "file",
+      "read",
+      {
+       "path": "/tmp/dhcp.leases"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":27,\"result\":[0,{\"data\":\"1798688418 02:00:00:a1:00:0f 192.168.77.132 * 01:02:00:00:a1:00:0f\\n1798688414 02:00:00:a1:00:0e 192.168.77.131 * 01:02:00:00:a1:00:0e\\n1798688410 02:00:00:a1:00:0d 192.168.77.130 * 01:02:00:00:a1:00:0d\\n1798688405 02:00:00:a1:00:0c 192.168.77.129 * 01:02:00:00:a1:00:0c\\n1798688405 02:00:00:a1:00:0b 192.168.77.128 * 01:02:00:00:a1:00:0b\\n1798688402 02:00:00:a1:00:0a 192.168.77.127 game-console 01:02:00:00:a1:00:0a\\n1798688402 9c:8e:cd:a1:00:08 192.168.77.134 * 01:9c:8e:cd:a1:00:08\\n1798688392 02:00:00:a1:00:05 192.168.77.122 desktop 01:02:00:00:a1:00:05\\n1798688388 00:0e:58:a1:00:04 192.168.77.147 sonos-wired 01:00:0e:58:a1:00:04\\n1798688385 dc:a6:32:a1:00:03 192.168.77.140 raspberrypi 01:dc:a6:32:a1:00:03\\n1798688381 00:17:88:a1:00:02 192.168.77.242 hue-bridge 01:00:17:88:a1:00:02\\n1798688378 00:11:32:a1:00:01 192.168.77.121 nas 01:00:11:32:a1:00:01\\n1798688402 a8:23:fe:a1:00:09 192.168.77.213 tv 01:a8:23:fe:a1:00:09\\n\"}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 28,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000001",
+      "file",
+      "exec",
+      {
+       "command": "/usr/libexec/aioubus-arp-scan",
+       "params": [
+        "--version"
+       ]
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":28,\"result\":[0,{\"code\":0,\"stdout\":\"arp-scan 1.10.0\\n\\nCopyright (C) 2005-2022 Roy Hills\\nLicense GPLv3+: GNU GPL version 3 or later <https://gnu.org/licenses/gpl.html>\\nThis is free software: you are free to change and redistribute it.\\nThere is NO WARRANTY, to the extent permitted by law.\\n\\nlibpcap version 1.10.7 (64-bit time_t, with TPACKET_V3)\\n\"}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 29,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000000",
+      "session",
+      "login",
+      {
+       "username": "hass",
+       "password": "<redacted>"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":29,\"result\":[0,{\"ubus_rpc_session\":\"00000000000000000000000000000002\",\"timeout\":300,\"expires\":300,\"acls\":{\"access-group\":{\"aioubus\":[\"read\"]},\"file\":{\"/sbin/ip -4 neigh show\":[\"exec\"],\"/sbin/ip -6 neigh show\":[\"exec\"],\"/tmp/dhcp.leases\":[\"read\"],\"/usr/libexec/aioubus-arp-scan\":[\"exec\"]},\"ubus\":{\"dhcp\":[\"ipv4leases\"],\"file\":[\"read\",\"exec\"],\"hostapd.*\":[\"get_clients\"],\"iwinfo\":[\"assoclist\"],\"luci-rpc\":[\"getHostHints\",\"getDHCPLeases\",\"getNetworkDevices\",\"getBoardJSON\"],\"system\":[\"board\"],\"uci\":[\"get\"]},\"uci\":{\"dhcp\":[\"read\"],\"firewall\":[\"read\"]}},\"data\":{\"username\":\"hass\"}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 30,
+     "method": "list"
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":30,\"result\":[\"container\",\"dhcp\",\"dnsmasq\",\"dnsmasq.dns\",\"file\",\"hostapd\",\"hostapd-auth\",\"hostapd.phy0-ap0\",\"hotplug.button\",\"hotplug.dhcp\",\"hotplug.ieee80211\",\"hotplug.iface\",\"hotplug.leds\",\"hotplug.neigh\",\"hotplug.net\",\"hotplug.ntp\",\"hotplug.tftp\",\"iwinfo\",\"log\",\"luci\",\"network\",\"network.device\",\"network.interface\",\"network.interface.lan\",\"network.interface.loopback\",\"network.interface.wan\",\"network.interface.wan6\",\"network.rrdns\",\"network.wireless\",\"odhcp6c.eth1\",\"rc\",\"rpc-sys\",\"service\",\"session\",\"system\",\"uci\",\"wpa_supplicant\",\"wpa_supplicant.phy1-sta0\",\"wpa_supplicant.phy2-sta0\",\"wpa_supplicant.phy3-sta0\",\"wpa_supplicant.phy4-sta0\",\"wpa_supplicant.phy5-sta0\"]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 31,
+     "method": "list"
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":31,\"result\":[\"container\",\"dhcp\",\"dnsmasq\",\"dnsmasq.dns\",\"file\",\"hostapd\",\"hostapd-auth\",\"hostapd.phy0-ap0\",\"hotplug.button\",\"hotplug.dhcp\",\"hotplug.ieee80211\",\"hotplug.iface\",\"hotplug.leds\",\"hotplug.neigh\",\"hotplug.net\",\"hotplug.ntp\",\"hotplug.tftp\",\"iwinfo\",\"log\",\"luci\",\"network\",\"network.device\",\"network.interface\",\"network.interface.lan\",\"network.interface.loopback\",\"network.interface.wan\",\"network.interface.wan6\",\"network.rrdns\",\"network.wireless\",\"odhcp6c.eth1\",\"rc\",\"rpc-sys\",\"service\",\"session\",\"system\",\"uci\",\"wpa_supplicant\",\"wpa_supplicant.phy1-sta0\",\"wpa_supplicant.phy2-sta0\",\"wpa_supplicant.phy3-sta0\",\"wpa_supplicant.phy4-sta0\",\"wpa_supplicant.phy5-sta0\"]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 32,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000002",
+      "luci-rpc",
+      "getNetworkDevices",
+      {}
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":32,\"error\":{\"code\":-32000,\"message\":\"Object not found\"}}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 33,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000002",
+      "uci",
+      "get",
+      {
+       "config": "firewall",
+       "type": "zone"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":33,\"result\":[0,{\"values\":{\"cfg02dc81\":{\".anonymous\":true,\".type\":\"zone\",\".name\":\"cfg02dc81\",\".index\":1,\"name\":\"lan\",\"network\":[\"lan\"],\"input\":\"ACCEPT\",\"output\":\"ACCEPT\",\"forward\":\"ACCEPT\"},\"cfg03dc81\":{\".anonymous\":true,\".type\":\"zone\",\".name\":\"cfg03dc81\",\".index\":2,\"name\":\"wan\",\"network\":[\"wan\",\"wan6\"],\"input\":\"REJECT\",\"output\":\"ACCEPT\",\"forward\":\"DROP\",\"masq\":\"1\",\"mtu_fix\":\"1\"}}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 34,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000002",
+      "luci-rpc",
+      "getHostHints",
+      {}
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":34,\"error\":{\"code\":-32000,\"message\":\"Object not found\"}}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 35,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000002",
+      "luci-rpc",
+      "getDHCPLeases",
+      {}
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":35,\"error\":{\"code\":-32000,\"message\":\"Object not found\"}}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 36,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000002",
+      "file",
+      "exec",
+      {
+       "command": "/sbin/ip",
+       "params": [
+        "-4",
+        "neigh",
+        "show"
+       ]
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":36,\"result\":[0,{\"code\":0,\"stdout\":\"192.168.77.121 dev br-lan lladdr 00:11:32:a1:00:01 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.66 dev br-lan lladdr 02:00:00:a1:00:11 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.140 dev br-lan lladdr dc:a6:32:a1:00:03 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.73 dev br-lan lladdr 02:00:00:a1:00:18 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.147 dev br-lan lladdr 00:0e:58:a1:00:04 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.68 dev br-lan lladdr 02:00:00:a1:00:13 ref 1 used 0/0/0 probes 1 REACHABLE\\n10.0.2.3 dev eth1 lladdr 52:55:0a:00:02:03 used 0/0/0 probes 1 STALE\\n192.168.77.128 dev br-lan lladdr 02:00:00:a1:00:0b ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.70 dev br-lan lladdr 02:00:00:a1:00:15 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.127 dev br-lan lladdr 02:00:00:a1:00:0a used 0/0/0 probes 1 STALE\\n192.168.77.130 dev br-lan lladdr 02:00:00:a1:00:0d ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.56 dev br-lan lladdr 02:00:00:a1:00:07 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.55 dev br-lan lladdr 00:80:77:a1:00:06 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.132 dev br-lan lladdr 02:00:00:a1:00:0f ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.65 dev br-lan lladdr 02:00:00:a1:00:10 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.213 dev br-lan lladdr a8:23:fe:a1:00:09 used 0/0/0 probes 1 STALE\\n192.168.77.242 dev br-lan lladdr 00:17:88:a1:00:02 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.134 dev br-lan lladdr 9c:8e:cd:a1:00:08 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.67 dev br-lan lladdr 02:00:00:a1:00:12 ref 1 used 0/0/0 probes 1 REACHABLE\\n10.0.2.2 dev eth1 lladdr 52:55:0a:00:02:02 used 0/0/0 probes 1 STALE\\n192.168.77.72 dev br-lan lladdr 02:00:00:a1:00:17 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.69 dev br-lan lladdr 02:00:00:a1:00:14 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.122 dev br-lan lladdr 02:00:00:a1:00:05 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.71 dev br-lan lladdr 02:00:00:a1:00:16 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.129 dev br-lan lladdr 02:00:00:a1:00:0c ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.74 dev br-lan lladdr 02:00:00:a1:00:19 ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.131 dev br-lan lladdr 02:00:00:a1:00:0e ref 1 used 0/0/0 probes 1 REACHABLE\\n192.168.77.2 dev br-lan lladdr 12:c5:7c:d6:6d:9c ref 1 used 0/0/0 probes 1 REACHABLE\\n\"}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 37,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000002",
+      "iwinfo",
+      "assoclist",
+      {
+       "device": "phy0-ap0"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":37,\"result\":[0,{\"results\":[{\"mac\":\"02:5A:3C:B2:00:02\",\"signal\":-20,\"signal_avg\":-20,\"noise\":0,\"inactive\":18670,\"connected_time\":6924,\"thr\":750,\"authorized\":true,\"authenticated\":true,\"preamble\":\"short\",\"wme\":true,\"mfp\":false,\"tdls\":false,\"mesh llid\":0,\"mesh plid\":0,\"mesh plink\":\"\",\"mesh local PS\":\"\",\"mesh peer PS\":\"\",\"mesh non-peer PS\":\"\",\"rx\":{\"drop_misc\":0,\"packets\":244,\"bytes\":8032,\"ht\":true,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":7200,\"mcs\":0,\"40mhz\":false,\"short_gi\":true},\"tx\":{\"failed\":0,\"retries\":0,\"packets\":5,\"bytes\":538,\"ht\":false,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":1000}},{\"mac\":\"18:B4:30:B2:00:05\",\"signal\":-20,\"signal_avg\":-20,\"noise\":0,\"inactive\":17390,\"connected_time\":6923,\"thr\":750,\"authorized\":true,\"authenticated\":true,\"preamble\":\"short\",\"wme\":true,\"mfp\":false,\"tdls\":false,\"mesh llid\":0,\"mesh plid\":0,\"mesh plink\":\"\",\"mesh local PS\":\"\",\"mesh peer PS\":\"\",\"mesh non-peer PS\":\"\",\"rx\":{\"drop_misc\":0,\"packets\":244,\"bytes\":8032,\"ht\":true,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":7200,\"mcs\":0,\"40mhz\":false,\"short_gi\":true},\"tx\":{\"failed\":0,\"retries\":0,\"packets\":5,\"bytes\":538,\"ht\":false,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":1000}},{\"mac\":\"02:00:00:B2:00:03\",\"signal\":-20,\"signal_avg\":-20,\"noise\":0,\"inactive\":17390,\"connected_time\":6922,\"thr\":750,\"authorized\":true,\"authenticated\":true,\"preamble\":\"short\",\"wme\":true,\"mfp\":false,\"tdls\":false,\"mesh llid\":0,\"mesh plid\":0,\"mesh plink\":\"\",\"mesh local PS\":\"\",\"mesh peer PS\":\"\",\"mesh non-peer PS\":\"\",\"rx\":{\"drop_misc\":0,\"packets\":244,\"bytes\":8032,\"ht\":true,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":7200,\"mcs\":0,\"40mhz\":false,\"short_gi\":true},\"tx\":{\"failed\":0,\"retries\":0,\"packets\":5,\"bytes\":538,\"ht\":false,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":1000}},{\"mac\":\"F0:18:98:B2:00:01\",\"signal\":-20,\"signal_avg\":-20,\"noise\":0,\"inactive\":16110,\"connected_time\":6922,\"thr\":750,\"authorized\":true,\"authenticated\":true,\"preamble\":\"short\",\"wme\":true,\"mfp\":false,\"tdls\":false,\"mesh llid\":0,\"mesh plid\":0,\"mesh plink\":\"\",\"mesh local PS\":\"\",\"mesh peer PS\":\"\",\"mesh non-peer PS\":\"\",\"rx\":{\"drop_misc\":0,\"packets\":244,\"bytes\":8032,\"ht\":true,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":7200,\"mcs\":0,\"40mhz\":false,\"short_gi\":true},\"tx\":{\"failed\":0,\"retries\":0,\"packets\":5,\"bytes\":538,\"ht\":false,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":1000}},{\"mac\":\"24:0A:C4:B2:00:04\",\"signal\":-20,\"signal_avg\":-20,\"noise\":0,\"inactive\":15470,\"connected_time\":6921,\"thr\":750,\"authorized\":true,\"authenticated\":true,\"preamble\":\"short\",\"wme\":true,\"mfp\":false,\"tdls\":false,\"mesh llid\":0,\"mesh plid\":0,\"mesh plink\":\"\",\"mesh local PS\":\"\",\"mesh peer PS\":\"\",\"mesh non-peer PS\":\"\",\"rx\":{\"drop_misc\":0,\"packets\":244,\"bytes\":8032,\"ht\":true,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":7200,\"mcs\":0,\"40mhz\":false,\"short_gi\":true},\"tx\":{\"failed\":0,\"retries\":0,\"packets\":5,\"bytes\":538,\"ht\":false,\"vht\":false,\"he\":false,\"eht\":false,\"mhz\":20,\"rate\":1000}}]}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 38,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000002",
+      "uci",
+      "get",
+      {
+       "config": "network",
+       "type": "interface"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":38,\"result\":[6]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 39,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000002",
+      "file",
+      "exec",
+      {
+       "command": "/sbin/ip",
+       "params": [
+        "-6",
+        "neigh",
+        "show"
+       ]
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":39,\"result\":[0,{\"code\":0,\"stdout\":\"fe80::ff:fea1:19 dev br-lan lladdr 02:00:00:a1:00:19 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:4120:be62:81e5:ebe5 dev br-lan lladdr 02:00:00:a1:00:05 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:a45:9905:6a5e:e923 dev br-lan lladdr 02:00:00:a1:00:12 ref 1 used 0/0/0 probes 1 DELAY\\nfe80::dea6:32ff:fea1:3 dev br-lan lladdr dc:a6:32:a1:00:03 ref 1 used 0/0/0 probes 1 REACHABLE\\nfe80::ff:fea1:e dev br-lan lladdr 02:00:00:a1:00:0e used 0/0/0 probes 1 STALE\\nfe80::ff:fea1:16 dev br-lan lladdr 02:00:00:a1:00:16 ref 1 used 0/0/0 probes 1 DELAY\\nfdaa:f249:fa87::bed dev br-lan lladdr 02:00:00:a1:00:0a used 0/0/0 probes 1 STALE\\nfe80::ff:fec3:5 dev br-lan lladdr 02:00:00:c3:00:05 ref 1 used 0/0/0 probes 1 REACHABLE\\nfe80::ff:fea1:13 dev br-lan lladdr 02:00:00:a1:00:13 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:838e:5d82:d2d1:2f91 dev br-lan lladdr 02:00:00:a1:00:12 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87::ff:fec3:2 dev br-lan lladdr 02:00:00:c3:00:02 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87::5ed dev br-lan lladdr 02:00:00:c3:00:05 ref 1 used 0/0/0 probes 1 DELAY\\nfe80::ff:fec3:2 dev br-lan lladdr 02:00:00:c3:00:02 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87::ced dev br-lan lladdr 02:00:00:a1:00:14 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:fb28:d31f:a3b6:c3c5 dev br-lan lladdr 02:00:00:a1:00:12 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87:0:e017:8baa:93d7:8a1 dev br-lan lladdr 02:00:00:c3:00:03 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:eb0e:e3ee:de1f:b2e4 dev br-lan lladdr 02:00:00:c3:00:03 used 0/0/0 probes 1 STALE\\nfe80::ff:fea1:18 dev br-lan lladdr 02:00:00:a1:00:18 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87::ff:fea1:d dev br-lan lladdr 02:00:00:a1:00:0d ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:38ae:7247:759c:29db dev br-lan lladdr 02:00:00:a1:00:05 used 0/0/0 probes 1 STALE\\nfe80::ff:fea1:5 dev br-lan lladdr 02:00:00:a1:00:05 ref 1 used 0/0/0 probes 1 REACHABLE\\nfe80::ff:fea1:d dev br-lan lladdr 02:00:00:a1:00:0d ref 1 used 0/0/0 probes 1 DELAY\\nfdaa:f249:fa87:0:d987:a924:ae19:f684 dev br-lan lladdr 02:00:00:a1:00:12 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87::ded dev br-lan lladdr 02:00:00:a1:00:19 ref 1 used 0/0/0 probes 1 DELAY\\nfdaa:f249:fa87:0:280:77ff:fea1:6 dev br-lan lladdr 00:80:77:a1:00:06 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87:0:1e26:7778:9799:c3a6 dev br-lan lladdr 02:00:00:a1:00:18 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87::e8f dev br-lan lladdr 9c:8e:cd:a1:00:08 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:64ff:add2:9a59:21e4 dev br-lan lladdr 02:00:00:a1:00:0e used 0/0/0 probes 1 STALE\\nfe80::280:77ff:fea1:6 dev br-lan lladdr 00:80:77:a1:00:06 ref 1 used 0/0/0 probes 1 REACHABLE\\nfe80::ff:fea1:a dev br-lan lladdr 02:00:00:a1:00:0a used 0/0/0 probes 1 STALE\\nfe80::ff:fec3:4 dev br-lan lladdr 02:00:00:c3:00:04 ref 1 used 0/0/0 probes 1 DELAY\\nfe80::ff:fea1:12 dev br-lan lladdr 02:00:00:a1:00:12 used 0/0/0 probes 1 STALE\\nfe80::217:88ff:fea1:2 dev br-lan lladdr 00:17:88:a1:00:02 ref 1 used 0/0/0 probes 1 DELAY\\nfe80::9e8e:cdff:fea1:8 dev br-lan lladdr 9c:8e:cd:a1:00:08 ref 1 used 0/0/0 probes 1 DELAY\\nfdaa:f249:fa87:0:9c06:b3c:fdf6:6b1d dev br-lan lladdr 02:00:00:a1:00:18 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87::c60 dev br-lan lladdr 00:11:32:a1:00:01 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87::ff:fea1:17 dev br-lan lladdr 02:00:00:a1:00:17 ref 1 used 0/0/0 probes 1 DELAY\\nfe80::ff:fea1:7 dev br-lan lladdr 02:00:00:a1:00:07 ref 1 used 0/0/0 probes 1 DELAY\\nfe80::2 dev eth1 lladdr 52:56:00:00:00:02 router used 0/0/0 probes 0 STALE\\nfdaa:f249:fa87:0:e783:5768:63c4:8198 dev br-lan lladdr 02:00:00:a1:00:0e used 0/0/0 probes 1 STALE\\nfe80::ff:fec3:1 dev br-lan lladdr 02:00:00:c3:00:01 used 0/0/0 probes 1 STALE\\nfe80::ff:fea1:f dev br-lan lladdr 02:00:00:a1:00:0f ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87::1ed dev br-lan lladdr 02:00:00:c3:00:04 used 0/0/0 probes 1 STALE\\nfe80::211:32ff:fea1:1 dev br-lan lladdr 00:11:32:a1:00:01 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87:0:8c5a:b068:4274:b7c6 dev br-lan lladdr 02:00:00:a1:00:0e used 0/0/0 probes 1 STALE\\nfe80::ff:fea1:17 dev br-lan lladdr 02:00:00:a1:00:17 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:2336:6a6d:3e54:2ab1 dev br-lan lladdr 02:00:00:a1:00:05 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87:0:45fa:4f80:d85b:9e03 dev br-lan lladdr 02:00:00:a1:00:18 used 0/0/0 probes 1 STALE\\nfe80::ff:fea1:c dev br-lan lladdr 02:00:00:a1:00:0c ref 1 used 0/0/0 probes 1 DELAY\\nfdaa:f249:fa87::bee dev br-lan lladdr 02:00:00:a1:00:0f ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:3633:8996:e1e6:9630 dev br-lan lladdr 02:00:00:a1:00:18 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87:0:9f3c:c677:5525:dc05 dev br-lan lladdr 02:00:00:c3:00:03 used 0/0/0 probes 1 STALE\\nfe80::ff:fea1:14 dev br-lan lladdr 02:00:00:a1:00:14 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:4098:c33f:37e9:ff9b dev br-lan lladdr 02:00:00:a1:00:12 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87:0:a9fd:fe98:a9e2:ceed dev br-lan lladdr 02:00:00:a1:00:18 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87::2ed dev br-lan lladdr 02:00:00:a1:00:07 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:ea5a:618a:29d9:8f9e dev br-lan lladdr 02:00:00:a1:00:0e ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:382a:bbe:c79b:3121 dev br-lan lladdr 02:00:00:a1:00:0e used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87::9ed dev br-lan lladdr 02:00:00:a1:00:13 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:9530:f640:122f:b2da dev br-lan lladdr 02:00:00:a1:00:18 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87:0:2f57:aa21:c65:4b94 dev br-lan lladdr 02:00:00:c3:00:03 used 0/0/0 probes 1 STALE\\nfe80::ff:fec3:3 dev br-lan lladdr 02:00:00:c3:00:03 ref 1 used 0/0/0 probes 1 REACHABLE\\nfe80::ff:fea1:11 dev br-lan lladdr 02:00:00:a1:00:11 ref 1 used 0/0/0 probes 1 REACHABLE\\nfdaa:f249:fa87:0:dea6:32ff:fea1:3 dev br-lan lladdr dc:a6:32:a1:00:03 used 0/0/0 probes 1 STALE\\nfdaa:f249:fa87:0:3ef7:1eca:b724:4cf2 dev br-lan lladdr 02:00:00:a1:00:05 used 0/0/0 probes 1 STALE\\n\"}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 40,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000002",
+      "luci-rpc",
+      "getBoardJSON",
+      {}
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":40,\"error\":{\"code\":-32000,\"message\":\"Object not found\"}}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 41,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000002",
+      "uci",
+      "get",
+      {
+       "config": "dhcp",
+       "type": "dnsmasq"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":41,\"result\":[0,{\"values\":{\"cfg01411c\":{\".anonymous\":true,\".type\":\"dnsmasq\",\".name\":\"cfg01411c\",\".index\":0,\"domainneeded\":\"1\",\"boguspriv\":\"1\",\"filterwin2k\":\"0\",\"localise_queries\":\"1\",\"rebind_protection\":\"1\",\"rebind_localhost\":\"1\",\"local\":\"/lan/\",\"domain\":\"lan\",\"expandhosts\":\"1\",\"nonegcache\":\"0\",\"cachesize\":\"1000\",\"authoritative\":\"1\",\"readethers\":\"1\",\"leasefile\":\"/tmp/dhcp.leases\",\"resolvfile\":\"/tmp/resolv.conf.d/resolv.conf.auto\",\"nonwildcard\":\"1\",\"localservice\":\"1\",\"ednspacket_max\":\"1232\",\"filter_aaaa\":\"0\",\"filter_a\":\"0\"}}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 42,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000002",
+      "file",
+      "read",
+      {
+       "path": "/tmp/dhcp.leases"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":42,\"result\":[0,{\"data\":\"1798688418 02:00:00:a1:00:0f 192.168.77.132 * 01:02:00:00:a1:00:0f\\n1798688414 02:00:00:a1:00:0e 192.168.77.131 * 01:02:00:00:a1:00:0e\\n1798688410 02:00:00:a1:00:0d 192.168.77.130 * 01:02:00:00:a1:00:0d\\n1798688405 02:00:00:a1:00:0c 192.168.77.129 * 01:02:00:00:a1:00:0c\\n1798688405 02:00:00:a1:00:0b 192.168.77.128 * 01:02:00:00:a1:00:0b\\n1798688402 02:00:00:a1:00:0a 192.168.77.127 game-console 01:02:00:00:a1:00:0a\\n1798688402 9c:8e:cd:a1:00:08 192.168.77.134 * 01:9c:8e:cd:a1:00:08\\n1798688392 02:00:00:a1:00:05 192.168.77.122 desktop 01:02:00:00:a1:00:05\\n1798688388 00:0e:58:a1:00:04 192.168.77.147 sonos-wired 01:00:0e:58:a1:00:04\\n1798688385 dc:a6:32:a1:00:03 192.168.77.140 raspberrypi 01:dc:a6:32:a1:00:03\\n1798688381 00:17:88:a1:00:02 192.168.77.242 hue-bridge 01:00:17:88:a1:00:02\\n1798688378 00:11:32:a1:00:01 192.168.77.121 nas 01:00:11:32:a1:00:01\\n1798688402 a8:23:fe:a1:00:09 192.168.77.213 tv 01:a8:23:fe:a1:00:09\\n\"}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 43,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000002",
+      "file",
+      "exec",
+      {
+       "command": "/usr/libexec/aioubus-arp-scan",
+       "params": [
+        "--version"
+       ]
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":43,\"result\":[0,{\"code\":0,\"stdout\":\"arp-scan 1.10.0\\n\\nCopyright (C) 2005-2022 Roy Hills\\nLicense GPLv3+: GNU GPL version 3 or later <https://gnu.org/licenses/gpl.html>\\nThis is free software: you are free to change and redistribute it.\\nThere is NO WARRANTY, to the extent permitted by law.\\n\\nlibpcap version 1.10.7 (64-bit time_t, with TPACKET_V3)\\n\"}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 44,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000002",
+      "uci",
+      "get",
+      {
+       "config": "dhcp",
+       "type": "dnsmasq"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":44,\"result\":[0,{\"values\":{\"cfg01411c\":{\".anonymous\":true,\".type\":\"dnsmasq\",\".name\":\"cfg01411c\",\".index\":0,\"domainneeded\":\"1\",\"boguspriv\":\"1\",\"filterwin2k\":\"0\",\"localise_queries\":\"1\",\"rebind_protection\":\"1\",\"rebind_localhost\":\"1\",\"local\":\"/lan/\",\"domain\":\"lan\",\"expandhosts\":\"1\",\"nonegcache\":\"0\",\"cachesize\":\"1000\",\"authoritative\":\"1\",\"readethers\":\"1\",\"leasefile\":\"/tmp/dhcp.leases\",\"resolvfile\":\"/tmp/resolv.conf.d/resolv.conf.auto\",\"nonwildcard\":\"1\",\"localservice\":\"1\",\"ednspacket_max\":\"1232\",\"filter_aaaa\":\"0\",\"filter_a\":\"0\"}}}]}"
+   },
+   {
+    "request": {
+     "jsonrpc": "2.0",
+     "id": 45,
+     "method": "call",
+     "params": [
+      "00000000000000000000000000000002",
+      "file",
+      "read",
+      {
+       "path": "/tmp/dhcp.leases"
+      }
+     ]
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":45,\"result\":[0,{\"data\":\"1798688418 02:00:00:a1:00:0f 192.168.77.132 * 01:02:00:00:a1:00:0f\\n1798688414 02:00:00:a1:00:0e 192.168.77.131 * 01:02:00:00:a1:00:0e\\n1798688410 02:00:00:a1:00:0d 192.168.77.130 * 01:02:00:00:a1:00:0d\\n1798688405 02:00:00:a1:00:0c 192.168.77.129 * 01:02:00:00:a1:00:0c\\n1798688405 02:00:00:a1:00:0b 192.168.77.128 * 01:02:00:00:a1:00:0b\\n1798688402 02:00:00:a1:00:0a 192.168.77.127 game-console 01:02:00:00:a1:00:0a\\n1798688402 9c:8e:cd:a1:00:08 192.168.77.134 * 01:9c:8e:cd:a1:00:08\\n1798688392 02:00:00:a1:00:05 192.168.77.122 desktop 01:02:00:00:a1:00:05\\n1798688388 00:0e:58:a1:00:04 192.168.77.147 sonos-wired 01:00:0e:58:a1:00:04\\n1798688385 dc:a6:32:a1:00:03 192.168.77.140 raspberrypi 01:dc:a6:32:a1:00:03\\n1798688381 00:17:88:a1:00:02 192.168.77.242 hue-bridge 01:00:17:88:a1:00:02\\n1798688378 00:11:32:a1:00:01 192.168.77.121 nas 01:00:11:32:a1:00:01\\n1798688402 a8:23:fe:a1:00:09 192.168.77.213 tv 01:a8:23:fe:a1:00:09\\n\"}]}"
+   }
+  ]
+ }
+}

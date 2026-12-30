@@ -5,8 +5,8 @@ login on an OpenWrt 25.12 router:
 
 | | `setup.sh` (copy-paste block) | `rpcd-acl-aioubus` (apk package) |
 |---|---|---|
-| How to install | paste the block into an SSH session, then `passwd hass` | `apk add rpcd-acl-aioubus`, then `passwd hass` |
-| Available | now | built from this folder; intended for the LuCI feed |
+| How to install | paste the block into an SSH session, then `passwd hass` | `apk add rpcd-acl-aioubus`, then `passwd hass`; without LuCI also `apk add rpcd-mod-luci uhttpd-mod-ubus` |
+| Available | now | built from this folder; intended for the OpenWrt packages feed |
 | ACL kept across a plain sysupgrade | yes (listed in `/etc/sysupgrade.conf`) | no, like every package; the login and user are kept |
 | ACL kept across an attended sysupgrade | yes | yes, once the package is in a feed |
 
@@ -46,8 +46,22 @@ Running it again changes nothing. It never touches root.
 ## Package
 
 `rpcd-acl-aioubus` installs the same ACL and wrapper, the user `hass` and the login. It
-depends on `rpcd`, `rpcd-mod-file`, `rpcd-mod-iwinfo`, `rpcd-mod-luci` and
-`arp-scan`.
+depends on `rpcd`, `rpcd-mod-file`, `rpcd-mod-iwinfo` and `arp-scan`.
+
+It does **not** install `rpcd-mod-luci`: the package is meant for the OpenWrt
+packages feed, which allows no dependencies on other feeds, and
+`rpcd-mod-luci` is in the LuCI feed. Routers with LuCI already have it. On a
+router without LuCI, install it yourself, together with the HTTP endpoint:
+
+```bash
+apk add rpcd-mod-luci uhttpd-mod-ubus
+```
+
+Without `rpcd-mod-luci`, aioubus falls back to the router's own Wi-Fi
+clients, named from the DHCP lease file. Clients on the LAN or on other
+access points are not detected, and the status of the missing data is
+`not_installed` with the package `rpcd-mod-luci`. The package prints a hint
+when you install it on such a router.
 
 On installation it gives an existing `hass` login the `aioubus` group, or
 creates the login `rpcd.aioubus`, and reloads rpcd. `apk del` removes the
@@ -64,13 +78,15 @@ openwrt/build.sh            # writes openwrt/dist/rpcd-acl-aioubus-<version>.apk
 
 The script builds in the OpenWrt SDK image (`SDK_IMAGE`, default
 `openwrt/sdk:x86-64-25.12.7`), runs the Makefile check, and verifies the
-package's dependencies and files against the sources. The package contains
-only data files, so the result installs on every target.
+package's dependencies and files against the sources. It then installs the
+package in an OpenWrt rootfs container (`ROOTFS_IMAGE`) without LuCI and
+without the LuCI feed. The package contains only data files, so the result
+installs on every target.
 
 Install a package you built yourself with:
 
 ```bash
-apk add --allow-untrusted ./rpcd-acl-aioubus-0.2.0-r1.apk
+apk add --allow-untrusted ./rpcd-acl-aioubus-0.3.0-r2.apk
 passwd hass
 ```
 
@@ -119,5 +135,5 @@ openwrt/
 `setup.sh`, in the package and in the main README, that the wrapper is the
 same in `setup.sh` and in the package, and that the main
 README quotes `setup.sh` unchanged. The QEMU lab in `real_test/` creates its
-restricted account with `setup.sh` (`lab.sh accounts`) and installs the
-package with `lab.sh package`.
+restricted account with `setup.sh` (`lab.sh accounts`); `lab.sh package`
+replaces that with the package and runs all live tests.

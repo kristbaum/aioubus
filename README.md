@@ -294,7 +294,10 @@ below. Missing optional sources are not errors: without radios
 `wifi_available` is `False`; without `arp-scan`, `arp_scan_available` is
 `False` and Wi-Fi and neighbour results are still returned. Only
 authentication and connection errors (`UbusAuthenticationError`,
-`UbusConnectionError`) are raised.
+`UbusConnectionError`) are raised. Without `rpcd-mod-luci` (a router without
+LuCI), the LAN devices are unknown, so only the router's own Wi-Fi clients are
+returned, with names from the DHCP lease file; `arp` and `neighbor` are
+`missing_dependency`, and the inputs name the package.
 
 On a router running LuCI, `get_presence()` makes about ten requests: the
 discovery calls run concurrently, then one `iwinfo assoclist` per AP and
@@ -788,7 +791,9 @@ aioubus 0.6.0, run it again**: that version's ACL let the account run
 also granted `uci get wireless` and `luci-rpc getWirelessDevices`, which
 both return the Wi-Fi keys. The package
 [`openwrt/rpcd-acl-aioubus`](openwrt/README.md) does the same with
-`apk add`, but it is not in an OpenWrt feed yet.
+`apk add`, but it is not in an OpenWrt feed yet. It does not install
+`rpcd-mod-luci`, which LuCI brings along: on a router without LuCI, also run
+`apk add rpcd-mod-luci uhttpd-mod-ubus`.
 
 The ACL on its own, as installed by the block:
 

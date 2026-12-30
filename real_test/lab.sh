@@ -6,7 +6,9 @@
 #   lab.sh accounts        (re)create the restricted accounts from openwrt/setup.sh
 #   lab.sh test [args]     bring all fake devices up, then run the live tests over HTTP and HTTPS
 #                          (extra args go to pytest, e.g. `lab.sh test -k wifi`)
-#   lab.sh package         build rpcd-acl-aioubus (openwrt/build.sh), install it on the router, check it
+#   lab.sh package         build rpcd-acl-aioubus (openwrt/build.sh), replace the setup block on the
+#                          router with it, then run all live tests; `accounts` or `up` brings the block back
+#                          (PACKAGE_APK=<file> skips the build, e.g. for CI's artifact)
 #   lab.sh record          run the live tests over HTTP and record them for test_lab_replay.py
 #   lab.sh capture         capture raw fixtures from the lab into .lab/captures/
 #   lab.sh fakes <cmd...>  run fakedevs.sh (as root) with the lab settings
@@ -237,6 +239,8 @@ cmd_accounts() {
   want="$(sha256sum "$REPO/openwrt/setup.sh" | cut -d' ' -f1)"
   [[ "$(rssh cat /etc/testlab-accounts 2>/dev/null)" == "$want" ]] && return
 
+  # `lab.sh package` leaves the package installed instead of the block.
+  rssh 'if apk info -e rpcd-acl-aioubus >/dev/null; then apk del rpcd-acl-aioubus >/dev/null; fi'
   log "creating accounts: $ACL_USER (openwrt/setup.sh), $LEGACY_USER (old HA docs ACL)"
   # Lab versions before setup.sh created a login section named "testlab".
   rssh 'uci -q delete rpcd.testlab; uci commit rpcd'
@@ -285,17 +289,28 @@ cmd_up() {
 # ---------------------------------------------------------------------------
 # tests
 # ---------------------------------------------------------------------------
+# The hosts the fakes add up to. Asking fakedevs.sh takes seconds, so ask for
+# all kinds at once, and only once per run (call this before live_env).
+load_expect() {
+  [[ -z "${EXPECT_ENV:-}" ]] || return 0
+  EXPECT_ENV="$(
+    for kind in lan fixed wifi ipv6; do
+      { hosts="$("$HERE/fakedevs.sh" expect "$kind")" && echo "AIOUBUS_LIVE_EXPECT_${kind^^}=$hosts"; } &
+    done
+    wait
+  )"
+  [[ "$(wc -l <<<"$EXPECT_ENV")" == 4 ]] || die "fakedevs.sh expect failed: $EXPECT_ENV"
+}
+
 live_env() { # live_env <scheme>
+  load_expect
   echo "AIOUBUS_LIVE_URL=$1://$ROUTER/ubus"
   echo "AIOUBUS_LIVE_PASSWORD=$ROOT_PASSWORD"
   echo "AIOUBUS_LIVE_ACL_USER=$ACL_USER"
   echo "AIOUBUS_LIVE_ACL_PASSWORD=$ACL_PASSWORD"
   echo "AIOUBUS_LIVE_LEGACY_USER=$LEGACY_USER"
   echo "AIOUBUS_LIVE_LEGACY_PASSWORD=$LEGACY_PASSWORD"
-  echo "AIOUBUS_LIVE_EXPECT_LAN=$("$HERE/fakedevs.sh" expect lan)"
-  echo "AIOUBUS_LIVE_EXPECT_FIXED=$("$HERE/fakedevs.sh" expect fixed)"
-  echo "AIOUBUS_LIVE_EXPECT_WIFI=$("$HERE/fakedevs.sh" expect wifi)"
-  echo "AIOUBUS_LIVE_EXPECT_IPV6=$("$HERE/fakedevs.sh" expect ipv6)"
+  echo "$EXPECT_ENV"
   echo "AIOUBUS_LIVE_EXPECT_ARP_SCAN=1"
 }
 
@@ -320,6 +335,30 @@ stock_env() { # live_env for the `stock` scenarios only
   echo "AIOUBUS_LIVE_STOCK_ROOT=1"
 }
 
+# A router without rpcd-mod-luci, as rpcd-acl-aioubus leaves one without LuCI.
+# rpcd loads every file in its module directory at start, so this moves the
+# module out and restarts rpcd (sessions end).
+LUCI_MODULE=/usr/lib/rpcd/luci.so
+LUCI_MODULE_OFF=/usr/lib/rpcd-luci.so.lab-off
+restart_rpcd="/etc/init.d/rpcd restart
+  for i in 1 2 3 4 5 6 7 8 9 10; do ubus list session >/dev/null 2>&1 && break; sleep 1; done"
+no_luci_router_off() {
+  rssh "[ ! -e $LUCI_MODULE_OFF ] || mv $LUCI_MODULE_OFF $LUCI_MODULE
+        $restart_rpcd; sleep 1"
+}
+no_luci_router() (
+  trap no_luci_router_off EXIT
+  rssh "[ ! -e $LUCI_MODULE ] || mv $LUCI_MODULE $LUCI_MODULE_OFF
+        $restart_rpcd; sleep 1" || exit 1
+  "$@"
+)
+
+no_luci_env() { # live_env for the `noluci` scenarios only
+  live_env "$1" | grep -Ev '_(PASSWORD|ACL_USER|LEGACY_USER)='
+  echo "AIOUBUS_LIVE_NO_LUCI_USER=$ACL_USER"
+  echo "AIOUBUS_LIVE_NO_LUCI_PASSWORD=$ACL_PASSWORD"
+}
+
 pytest_live() { # pytest_live <VAR=value>... -- <pytest args>
   local vars=()
   while [[ "$1" != -- ]]; do vars+=("$1"); shift; done
@@ -330,6 +369,7 @@ pytest_live() { # pytest_live <VAR=value>... -- <pytest args>
 cmd_test() {
   vm_running || die "lab not running (lab.sh up)"
   fakes_ready
+  load_expect
 
   local scheme rc=0 vars
   for scheme in http https; do
@@ -339,6 +379,9 @@ cmd_test() {
     log "live tests over $scheme, stock root"
     mapfile -t vars < <(stock_env "$scheme")
     stock_router pytest_live "${vars[@]}" -- -v "$@" || rc=1
+    log "live tests over $scheme, $ACL_USER without rpcd-mod-luci"
+    mapfile -t vars < <(no_luci_env "$scheme")
+    no_luci_router pytest_live "${vars[@]}" -- -v "$@" || rc=1
   done
   (( rc == 0 )) && log "all live tests passed" || die "live tests failed"
 }
@@ -352,38 +395,61 @@ fakes_ready() {
   fakedevs wait 60
 }
 
-cmd_package() {
-  vm_running || die "lab not running (lab.sh up)"
-  local out="$LAB_DIR/package" apk vars
-  mkdir -p "$out"
-  log "building rpcd-acl-aioubus with openwrt/build.sh (log: $out/build.log)"
-  "$REPO/openwrt/build.sh" "$out" >"$out/build.log" 2>&1 || { tail -n 40 "$out/build.log"; die "build failed"; }
-  apk="$(ls -t "$out"/rpcd-acl-aioubus-*.apk | head -n 1)"
-  log "installing $(basename "$apk")"
-  rssh 'cat > /tmp/rpcd-acl-aioubus.apk' < "$apk"
-  rssh sh -es <<'EOF'
-apk add --allow-untrusted /tmp/rpcd-acl-aioubus.apk >/dev/null
-rm -f /tmp/rpcd-acl-aioubus.apk
-apk info -e rpcd-acl-aioubus >/dev/null
+# Installs /tmp/rpcd-acl-aioubus.apk on the router and checks what it set up.
+install_package() {
+  rssh sh -es <<'EOF' || die "package check failed"
+out="$(apk add --allow-untrusted /tmp/rpcd-acl-aioubus.apk 2>&1)" || { echo "$out"; exit 1; }
+apk info -e rpcd-acl-aioubus arp-scan >/dev/null || { echo "$out"; exit 1; }
 grep -q '^hass:x:10001:10001:' /etc/passwd || { echo "no user hass (10001)"; exit 1; }
 s="$(uci show rpcd | sed -n "s/^rpcd\.\([^.]*\)\.username='hass'$/\1/p")"
-[ "$(echo "$s" | wc -l)" = 1 ] || { echo "more than one hass login: $s"; exit 1; }
+[ -n "$s" ] && [ "$(echo "$s" | wc -l)" = 1 ] || { echo "not exactly one hass login: $s"; exit 1; }
 case " $(uci get "rpcd.$s.read") " in
   *" aioubus "*) ;;
   *) echo "login $s lacks the aioubus group"; exit 1 ;;
 esac
 EOF
-  rssh cat /usr/share/rpcd/acl.d/aioubus.json | cmp - "$REPO/openwrt/rpcd-acl-aioubus/files/aioubus.json" \
-    || die "installed ACL differs from the package's"
-  log "installed and checked; live tests for $ACL_USER"
-  mapfile -t vars < <(live_env http)
-  (cd "$REPO" && env "${vars[@]}" uv run python -m pytest -m live tests/test_live.py -q --no-cov -k "acl-") \
-    || die "live tests failed"
+  local files="$REPO/openwrt/rpcd-acl-aioubus/files"
+  rssh cat /usr/share/rpcd/acl.d/aioubus.json | cmp - "$files/aioubus.json" || die "installed ACL differs"
+  rssh cat /usr/libexec/aioubus-arp-scan | cmp - "$files/aioubus-arp-scan" || die "installed wrapper differs"
+}
+
+cmd_package() {
+  vm_running || die "lab not running (lab.sh up)"
+  local out="$LAB_DIR/package" apk="${PACKAGE_APK:-}"
+  if [[ -z "$apk" ]]; then
+    mkdir -p "$out"
+    log "building rpcd-acl-aioubus with openwrt/build.sh (log: $out/build.log)"
+    "$REPO/openwrt/build.sh" "$out" >"$out/build.log" 2>&1 || { tail -n 40 "$out/build.log"; die "build failed"; }
+    apk="$(ls -t "$out"/rpcd-acl-aioubus-*.apk | head -n 1)"
+  fi
+  rssh 'cat > /tmp/rpcd-acl-aioubus.apk; apk update >/dev/null' < "$apk"
+  rssh 'echo package > /etc/testlab-accounts' # `accounts` and `up` recreate the block
+
+  log "installing $(basename "$apk") over the setup block"
+  install_package
+
+  # Without the block's user, login and files, which would hide what the
+  # package fails to create. As in openwrt/README.md, "Removing the setup".
+  log "installing it on a router without the setup block"
+  rssh sh -es <<'EOF'
+apk del rpcd-acl-aioubus >/dev/null
+rm -f /usr/share/rpcd/acl.d/aioubus.json /usr/libexec/aioubus-arp-scan
+sed -i '\|/usr/share/rpcd/acl.d/aioubus.json|d; \|/usr/libexec/aioubus-arp-scan|d' /etc/sysupgrade.conf
+s="$(uci show rpcd | sed -n "s/^rpcd\.\([^.]*\)\.username='hass'$/\1/p")"
+[ -n "$s" ] && uci delete "rpcd.$s" && uci commit rpcd
+sed -i '/^hass:/d' /etc/passwd /etc/shadow /etc/group
+apk del arp-scan >/dev/null
+[ ! -e /usr/bin/arp-scan ] || { echo "arp-scan is still installed"; exit 1; }
+EOF
+  install_package
+  rssh "printf '%s\n%s\n' '$ACL_PASSWORD' '$ACL_PASSWORD' | passwd hass >/dev/null 2>&1; rm /tmp/rpcd-acl-aioubus.apk"
+  cmd_test "$@"
 }
 
 cmd_record() {
   vm_running || die "lab not running (lab.sh up)"
   fakes_ready
+  load_expect
   local out="tests/fixtures/openwrt-$OPENWRT_VERSION-lab" vars
   log "recording into $out"
   local record=("AIOUBUS_LIVE_RECORD=$out"
@@ -393,6 +459,9 @@ cmd_record() {
   mapfile -t vars < <(stock_env http)
   stock_router pytest_live "${vars[@]}" "${record[@]}" -- -q --no-cov "$@" \
     || die "live tests failed (stock root)"
+  mapfile -t vars < <(no_luci_env http)
+  no_luci_router pytest_live "${vars[@]}" "${record[@]}" -- -q --no-cov "$@" \
+    || die "live tests failed (without rpcd-mod-luci)"
   echo "review $out (git diff), then run: uv run pytest tests/test_lab_replay.py"
 }
 
@@ -516,7 +585,7 @@ case "$cmd" in
   up)        cmd_up ;;
   accounts)  cmd_accounts ;;
   test)      cmd_test "$@" ;;
-  package)   cmd_package ;;
+  package)   cmd_package "$@" ;;
   record)    cmd_record "$@" ;;
   capture)   cmd_capture ;;
   fakes)     fakedevs "$@" ;;
@@ -527,6 +596,6 @@ case "$cmd" in
   stop)      cmd_stop ;;
   reset)     cmd_reset ;;
   destroy)   cmd_destroy ;;
-  ""|-h|--help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//' ;;
+  ""|-h|--help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) die "unknown command: $cmd (see lab.sh --help)" ;;
 esac
