@@ -282,7 +282,9 @@ that are up, have a subnet and are not WAN (`list_lan_interfaces()`).
   pinged. This needs the ACL and the wrapper from the current
   [`openwrt/setup.sh`](openwrt/setup.sh); with an older setup, `ping` is
   `acl_denied` or `not_installed` and the IPv4 sources work as before. A
-  client that ignores pings may be missed in single polls.
+  client that ignores pings may be missed in single polls. A silent client
+  with only a link-local address can't be found once the router has dropped
+  it from the neighbour table.
 - A LAN device with only IPv6 subnets counts only if the WAN devices could be
   read, and one with only a link-local address never does.
 - Guest networks and VLANs count when they are on the LAN side: up, with an

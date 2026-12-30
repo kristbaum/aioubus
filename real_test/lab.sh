@@ -302,7 +302,7 @@ live_env() { # live_env <scheme>
 # Root as on a stock router: hides the lab's ACL groups (rpcd reads only
 # *.json) and arp-scan while "$@" runs, and puts them back afterwards.
 STOCK_HIDE="/usr/share/rpcd/acl.d/aioubus.json /usr/share/rpcd/acl.d/hass.json \
-  /usr/libexec/aioubus-arp-scan /usr/bin/arp-scan"
+  /usr/libexec/aioubus-arp-scan /usr/libexec/aioubus-ping6 /usr/bin/arp-scan"
 stock_router_off() {
   rssh "for f in $STOCK_HIDE; do [ ! -e \$f.lab-off ] || mv \$f.lab-off \$f; done
         /etc/init.d/rpcd reload; sleep 1"

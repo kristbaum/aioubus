@@ -11,7 +11,7 @@ hosts the router is expected to see, and a login counter.
 """
 
 import contextlib
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, field
 
 import pytest
@@ -20,6 +20,7 @@ from aioubus import (
     CapabilityReason,
     HostapdClient,
     HostHint,
+    Neighbor,
     PresenceSource,
     UbusCallError,
     UbusClient,
@@ -310,23 +311,29 @@ async def luci_parity(lab: Lab) -> None:
     need(expect.stock_root and not expect.arp_scan, "stock root without arp-scan")
     lan = {iface.device for iface in await client.list_lan_interfaces()}
 
-    async def reachable() -> set[str]:
-        neighbors = await client.get_ipv4_neighbors()
+    def reachable(neighbors: Iterable[Neighbor]) -> set[str]:
         return {n.mac for n in neighbors if n.mac and n.reachable and n.device in lan}
 
-    before = await reachable()
+    async def tables() -> tuple[set[str], set[str]]:
+        ipv4 = reachable(await client.get_ipv4_neighbors())
+        return ipv4, reachable(await client.get_ipv6_neighbors())
+
+    before, before6 = await tables()
     result = await client.get_presence()
-    after = await reachable()
+    after, after6 = await tables()
 
     sources = result.status.sources
     assert sources[PresenceSource.NEIGHBOR].reason is CapabilityReason.OK
     assert sources[PresenceSource.ARP].reason is CapabilityReason.NOT_INSTALLED
     assert sources[PresenceSource.ARP].package == "arp-scan"
     assert not result.arp_scan_available
+    # The ping wrapper is part of the setup block.
+    assert not sources[PresenceSource.PING].usable
 
     # Entries age between the calls, so the table is read on both sides.
     found = {mac for mac, c in result.clients.items() if "neighbor" in c.sources}
-    assert before & after <= found <= before | after
+    # Everything luci reported is there; more only through the IPv6 table.
+    assert before & after <= found <= before | after | before6 | after6
     if hosts := expect.lan.keys() | expect.fixed.keys():
         assert found & hosts
     if expect.wifi:
