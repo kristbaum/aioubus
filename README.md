@@ -87,7 +87,7 @@ any more.
 | `get_system_board` | `system` | `procd` | always |
 | `get_hostapd_clients`, `list_hostapd_interfaces` | `hostapd.<iface>` | `hostapd`/`wpad` (ubus support is built in) | on devices with Wi-Fi |
 | `get_iwinfo_assoclist` | `iwinfo` | `rpcd-mod-iwinfo` | yes (dependency of `luci-base`) |
-| `file_exec`, `get_ipv4_neighbors` | `file` | `rpcd-mod-file` (`/sbin/ip` is busybox) | yes |
+| `file_exec`, `get_ipv4_neighbors`, `get_ipv6_neighbors` | `file` | `rpcd-mod-file` (`/sbin/ip` is busybox) | yes |
 | `arp_scan` | `file` | `rpcd-mod-file` + **`arp-scan`** (`apk add arp-scan`, official feed, about 216 KiB with `libpcap1`); for a non-root account also the wrapper `/usr/libexec/aioubus-arp-scan` from [`openwrt/setup.sh`](openwrt/setup.sh) | no |
 | `get_presence` | all of the above | LuCI plus `arp-scan` for clients that are not on the router's own Wi-Fi | `arp-scan` no |
 | `get_odhcpd_ipv4_leases` | `dhcp` | full `odhcpd` (**not** `odhcpd-ipv6only`, the default on 25.12) serving DHCPv4 | no |
@@ -235,7 +235,8 @@ Asks the router, during this one call, which clients it can see. A client is
   missing). The AP interfaces come from `luci-rpc getWirelessDevices` if
   the ACL grants it, otherwise from the `hostapd.*` objects in ubus `list`,
 - it replied to this call's ARP scan (`arp-scan`), or
-- the kernel's neighbour table has it as `REACHABLE` on a LAN device.
+- the kernel's IPv4 or IPv6 neighbour table has it as `REACHABLE` on a LAN
+  device.
 
 ```python
 presence = await client.get_presence()
@@ -247,8 +248,8 @@ print(presence.wifi_available, presence.arp_scan_available)
 `Presence`: `clients` (`PresentClient` keyed by MAC), `wifi_available` (at
 least one AP interface could be read) and `arp_scan_available` (`arp-scan`
 is installed and the ACL allows it). `PresentClient`: `mac`, `ip_address`
-(IPv4, if known), `sources` (a subset of `{"wifi", "arp", "neighbor"}`) and
-`interface` (the AP interface for Wi-Fi clients, the LAN device otherwise)
+(IPv4 if known, else IPv6), `sources` (a subset of
+`{"wifi", "arp", "neighbor"}`) and `interface` (the AP interface for Wi-Fi clients, the LAN device otherwise)
 and `hostname`: the name from the DHCP lease (as the client sent it, `nas`),
 else from host hints (static leases, `/etc/hosts`, reverse DNS:
 `homeserver.lan`), else `None`. Both sources are fetched for the scan
@@ -259,7 +260,7 @@ The ARP targets are the IPv4 addresses that host hints, DHCPv4 leases and
 the neighbour table associate with a MAC, grouped by the LAN subnet that
 contains them. The router's own addresses and clients already seen on Wi-Fi
 are left out, and whole subnets are never scanned. LAN devices are those
-that are up, have an IPv4 subnet and are not WAN (`list_lan_interfaces()`).
+that are up, have a subnet and are not WAN (`list_lan_interfaces()`).
 
 #### Which clients are seen, and limitations
 
@@ -273,8 +274,13 @@ that are up, have an IPv4 subnet and are not WAN (`list_lan_interfaces()`).
 - Only addresses that host hints, DHCPv4 leases or the neighbour table know
   are scanned. A device with a static IP that the router has never seen
   stays invisible until it sends traffic to or through the router.
-- IPv4 only. A client without an IPv4 address is found only on the router's
-  own Wi-Fi.
+- Clients without IPv4, and LANs without it, are found through the IPv6
+  neighbour table only: there is no scan for them, so an idle one is missing
+  until it exchanges data with the router again. This needs the ACL from the
+  current [`openwrt/setup.sh`](openwrt/setup.sh); with an older one, the IPv4
+  sources work as before.
+- A LAN device with only IPv6 subnets counts only if the WAN devices could be
+  read, and one with only a link-local address never does.
 - Guest networks and VLANs count when they are on the LAN side: up, with an
   IPv4 subnet, not WAN.
 - Phones in power save answer ARP late or not at all. In the field test
@@ -402,11 +408,12 @@ Needs `apk add arp-scan`. If it is not installed,
 allows neither command, `UbusPermissionError`; if arp-scan exits with an error,
 `UbusCallError` with the first line of its stderr.
 
-### `get_ipv4_neighbors()` and `list_lan_interfaces()`
+### `get_ipv4_neighbors()`, `get_ipv6_neighbors()` and `list_lan_interfaces()`
 
 `get_ipv4_neighbors()` runs exactly `/sbin/ip -4 neigh show` (the form that
 root's ACL allows; busybox `ip` has no JSON output) and parses it into
 `Neighbor` (`ip_address`, `device`, `mac`, `state`, `reachable`).
+`get_ipv6_neighbors()` does the same with `-6`.
 
 `list_lan_interfaces()` returns `LanInterface` (`device`, `addresses` as
 `ipaddress.IPv4Interface`) for devices that are up, have an IPv4 subnet
@@ -674,7 +681,8 @@ cat > /usr/share/rpcd/acl.d/aioubus.json <<'ACL'
 			"file": {
 				"/tmp/dhcp.leases": [ "read" ],
 				"/usr/libexec/aioubus-arp-scan": [ "exec" ],
-				"/sbin/ip -4 neigh show": [ "exec" ]
+				"/sbin/ip -4 neigh show": [ "exec" ],
+				"/sbin/ip -6 neigh show": [ "exec" ]
 			}
 		}
 	}
@@ -802,7 +810,8 @@ The ACL on its own, as installed by the block:
 			"file": {
 				"/tmp/dhcp.leases": [ "read" ],
 				"/usr/libexec/aioubus-arp-scan": [ "exec" ],
-				"/sbin/ip -4 neigh show": [ "exec" ]
+				"/sbin/ip -4 neigh show": [ "exec" ],
+				"/sbin/ip -6 neigh show": [ "exec" ]
 			}
 		}
 	}

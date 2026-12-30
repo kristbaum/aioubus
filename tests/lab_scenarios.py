@@ -11,7 +11,7 @@ hosts the router is expected to see, and a login counter.
 """
 
 import contextlib
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, field
 
 import pytest
@@ -20,6 +20,7 @@ from aioubus import (
     CapabilityReason,
     HostapdClient,
     HostHint,
+    Neighbor,
     PresenceSource,
     UbusCallError,
     UbusClient,
@@ -274,13 +275,25 @@ async def dhcpv6_leases(lab: Lab) -> None:
     assert not expect.ipv6_only & v4
 
 
-async def ipv6_only_not_present(lab: Lab) -> None:
-    # Detection on the LAN uses ARP and the IPv4 neighbour table, so an
-    # IPv6-only host on the LAN is not reported; dual-stack hosts are.
+async def ipv6_only_present(lab: Lab) -> None:
+    # IPv6-only hosts have nothing to ARP-scan: they are present while the
+    # IPv6 neighbour table has them as REACHABLE, so quiet ones may be missing.
+    # Dual-stack hosts are ARP-scanned.
     expect = lab.expect
     need(expect.ipv6_only and expect.arp_scan, "IPv6-only hosts")
+
+    async def reachable() -> set[str]:
+        neighbors = await lab.client.get_ipv6_neighbors()
+        return {n.mac for n in neighbors if n.mac in expect.ipv6_only and n.reachable}
+
+    before = await reachable()
     result = await lab.client.get_presence()
-    assert not expect.ipv6_only & result.clients.keys()
+    after = await reachable()
+    assert before & after
+    assert before & after <= result.clients.keys() & expect.ipv6_only <= before | after
+    for mac in before & after:
+        assert result.clients[mac].sources == {"neighbor"}, result.clients[mac]
+        assert ":" in (result.clients[mac].ip_address or ""), result.clients[mac]
     for mac in expect.ipv6.keys() - expect.ipv6_only:
         assert {"arp", "neighbor"} & result.clients[mac].sources, mac
 
@@ -308,13 +321,16 @@ async def luci_parity(lab: Lab) -> None:
     need(expect.stock_root and not expect.arp_scan, "stock root without arp-scan")
     lan = {iface.device for iface in await client.list_lan_interfaces()}
 
-    async def reachable() -> set[str]:
-        neighbors = await client.get_ipv4_neighbors()
+    def reachable(neighbors: Iterable[Neighbor]) -> set[str]:
         return {n.mac for n in neighbors if n.mac and n.reachable and n.device in lan}
 
-    before = await reachable()
+    async def tables() -> tuple[set[str], set[str]]:
+        ipv4 = reachable(await client.get_ipv4_neighbors())
+        return ipv4, reachable(await client.get_ipv6_neighbors())
+
+    before, before6 = await tables()
     result = await client.get_presence()
-    after = await reachable()
+    after, after6 = await tables()
 
     sources = result.status.sources
     assert sources[PresenceSource.NEIGHBOR].reason is CapabilityReason.OK
@@ -324,7 +340,8 @@ async def luci_parity(lab: Lab) -> None:
 
     # Entries age between the calls, so the table is read on both sides.
     found = {mac for mac, c in result.clients.items() if "neighbor" in c.sources}
-    assert before & after <= found <= before | after
+    # Everything luci reported is there; more only through the IPv6 table.
+    assert before & after <= found <= before | after | before6 | after6
     if hosts := expect.lan.keys() | expect.fixed.keys():
         assert found & hosts
     if expect.wifi:
@@ -453,7 +470,7 @@ SCENARIOS: dict[str, dict[str, Scenario]] = {
             arp_scan,
             ipv6_hosts_known,
             dhcpv6_leases,
-            ipv6_only_not_present,
+            ipv6_only_present,
         )
     },
     "stock": {f.__name__: f for f in (luci_parity,)},

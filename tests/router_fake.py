@@ -36,6 +36,7 @@ class Router:
             ("uci", "get", "firewall"): derived("uci_get_firewall_zone"),
             ("iwinfo", "assoclist", "phy0-ap0"): derived("iwinfo_assoclist"),
             ("file", "exec", "/sbin/ip"): derived("file_exec_ip_neigh"),
+            ("file", "exec", "/sbin/ip", "-6"): derived("file_exec_no_output"),
             ("file", "exec", ARP_SCAN): derived("file_exec_arp_scan"),
             ("file", "exec", ARP_SCAN_BINARY): derived("file_exec_denied"),
             ("list",): body("list_all", HWSIM),
@@ -54,6 +55,8 @@ class Router:
             key = (obj, proc, args["device"])
         elif obj == "file":
             key = (obj, proc, args.get("command") or args["path"])
+            if args.get("params", [])[:1] == ["-6"]:
+                key = (*key, "-6")
         self.calls.append((key, args))
         return self.replies[key]
 

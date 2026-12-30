@@ -91,8 +91,8 @@ account. Together they cover:
   `getHostHints` with a non-link-local IPv6 address; IPv6-only fakes there
   have no IPv4 address. DHCPv6 fakes have an odhcpd lease with their MAC and
   the name they sent; SLAAC fakes have none. `get_presence()` reports
-  dual-stack fakes through ARP or the neighbour table and does **not**
-  report IPv6-only fakes on the LAN (it uses IPv4 only).
+  dual-stack fakes through ARP or the neighbour table, and IPv6-only fakes
+  through the IPv6 neighbour table while they are active.
 
 Arguments after `test` are passed on to pytest: `./real_test/lab.sh test -k wifi -x`.
 

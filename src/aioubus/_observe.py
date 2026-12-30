@@ -27,6 +27,7 @@ from .models import (
     Capabilities,
     CapabilityReason,
     DnsmasqLease,
+    Neighbor,
     OdhcpdLease,
     Presence,
     PresenceInput,
@@ -284,6 +285,22 @@ class Observation:
                 _LOGGER.debug("arp-scan on %s failed: %s", device, err)
         return replies
 
+    async def neighbors(self, *, ipv6: bool) -> tuple[tuple[Neighbor, ...] | None, SourceStatus]:
+        """Both neighbour tables; the status is the IPv4 one's.
+
+        ACLs from before IPv6 support allow only the IPv4 command, which is
+        no fault: rpcd answers the other one with status 6, without a re-login.
+        """
+        ipv4, status = await self.probe.attempt(
+            "neighbour table", "file", "exec", self.client.get_ipv4_neighbors
+        )
+        if not ipv6 or not self.probe.grants("file", "exec"):
+            return ipv4, status
+        found = await optional("IPv6 neighbour table", self.client.get_ipv6_neighbors())
+        if ipv4 is None and found is None:
+            return None, status
+        return (*(ipv4 or ()), *(found or ())), status
+
     async def lease_file_names(self) -> dict[str, str]:
         """Names from the lease file or odhcpd, for ACLs without ``luci-rpc``."""
         leases: list[DnsmasqLease | OdhcpdLease] = []
@@ -328,13 +345,11 @@ class Observation:
                         "DHCP leases",
                         "luci-rpc",
                         "getDHCPLeases",
-                        lambda: self.client.get_dhcp_leases(4),
+                        lambda: self.client.get_dhcp_leases(0),
                     )
                 )
                 neigh_t = tg.create_task(
-                    self.probe.attempt(
-                        "neighbour table", "file", "exec", self.client.get_ipv4_neighbors
-                    )
+                    self.neighbors(ipv6=PresenceSource.NEIGHBOR in sources)
                     if want_lan
                     else _skipped()
                 )
@@ -355,7 +370,7 @@ class Observation:
         neighbors = neighbors or ()
         wifi, wifi_status = wifi_t.result()
 
-        lan = _presence.lan_interfaces(devices or {}, wan_devices)
+        lan = _presence.lan_interfaces(devices or {}, wan_devices, wan_known=wan_status.usable)
         own_ips, own_macs = _presence.own_addresses(devices or {})
         statuses: dict[PresenceSource, SourceStatus] = {}
         inputs: dict[PresenceInput, SourceStatus] = {

@@ -26,7 +26,8 @@ cat > /usr/share/rpcd/acl.d/aioubus.json <<'ACL'
 			"file": {
 				"/tmp/dhcp.leases": [ "read" ],
 				"/usr/libexec/aioubus-arp-scan": [ "exec" ],
-				"/sbin/ip -4 neigh show": [ "exec" ]
+				"/sbin/ip -4 neigh show": [ "exec" ],
+				"/sbin/ip -6 neigh show": [ "exec" ]
 			}
 		}
 	}

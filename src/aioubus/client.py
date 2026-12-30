@@ -49,6 +49,7 @@ from .exceptions import (
     error_for_status,
 )
 from .models import (
+    IPV6,
     BoardJson,
     Capabilities,
     DhcpLease,
@@ -108,6 +109,7 @@ IP_COMMAND = "/sbin/ip"
 # The exact argument list: rpcd matches `file exec` ACL entries that carry
 # arguments against the whole command line, and root's LuCI ACL has this one.
 _IP_NEIGH_PARAMS = ("-4", "neigh", "show")
+_IP6_NEIGH_PARAMS = ("-6", "neigh", "show")
 _ARP_SCAN_CHUNK = 256
 _MAX_ARP_SCAN_RETRY = 10
 _STDERR_EXCERPT = 200
@@ -780,6 +782,13 @@ class UbusClient:
         """
         return parse_ip_neighbors(await self._exec_checked(IP_COMMAND, _IP_NEIGH_PARAMS))
 
+    async def get_ipv6_neighbors(self) -> tuple[Neighbor, ...]:
+        """Read the kernel's IPv6 neighbour table (``/sbin/ip -6 neigh show``).
+
+        Root's default ACL allows this command line too.
+        """
+        return parse_ip_neighbors(await self._exec_checked(IP_COMMAND, _IP6_NEIGH_PARAMS), IPV6)
+
     async def arp_scan(
         self, interface: str, targets: Sequence[str], *, retry: int = 2
     ) -> dict[str, str]:
@@ -814,17 +823,18 @@ class UbusClient:
             return replies
 
     async def list_lan_interfaces(self) -> tuple[LanInterface, ...]:
-        """Router devices on the LAN side: up, with an IPv4 subnet, not WAN.
+        """Router devices on the LAN side: up, with a subnet, not WAN.
 
         WAN devices are the UCI ``network`` interfaces ``wan``, ``wan6`` and
         those in the firewall zone ``wan``; ``board.json`` is the fallback.
         Bridges and VLAN devices (``br-lan``, ``eth0.10``) are included.
-        Requires ``rpcd-mod-luci`` (``getNetworkDevices``).
+        A device with IPv6 subnets only is included if the WAN devices could
+        be read. Requires ``rpcd-mod-luci`` (``getNetworkDevices``).
         """
         async with self._deadline("list_lan_interfaces"):
             devices = await self.get_network_devices()
-            wan_devices, _ = await Observation(self, Probe(self._acl)).wan()
-            return _presence.lan_interfaces(devices, wan_devices)
+            wan_devices, wan_status = await Observation(self, Probe(self._acl)).wan()
+            return _presence.lan_interfaces(devices, wan_devices, wan_known=wan_status.usable)
 
     async def _observe(
         self,
@@ -852,14 +862,15 @@ class UbusClient:
         A client is present if, during this call, it is associated and
         authorized on a local AP interface (``iwinfo assoclist``, or
         ``hostapd get_clients`` where iwinfo is unavailable), **or** it
-        replied to an ARP scan (``arp-scan``), **or** the kernel's neighbour
-        table has it as ``REACHABLE`` on a LAN device. Nothing is carried
-        over from earlier calls.
+        replied to an ARP scan (``arp-scan``), **or** the
+        kernel's IPv4 or IPv6 neighbour table has it as ``REACHABLE`` on a LAN
+        device. Nothing is carried over from earlier calls.
 
         ARP targets are the IPv4 addresses that host hints, DHCPv4 leases
         and the neighbour table know on a LAN subnet, minus the router's own
         addresses and clients already seen on Wi-Fi. Whole subnets are never
-        scanned.
+        scanned. Clients without IPv4 are found on Wi-Fi or in the IPv6
+        neighbour table only.
 
         ``sources`` limits the work to what the caller tracks: with only
         ``"wifi"``, no LAN devices, neighbour table or ARP scan are read.

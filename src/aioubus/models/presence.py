@@ -12,7 +12,7 @@ class PresenceSource(StrEnum):
     WIFI = "wifi"
     """Authorized on one of the router's own AP interfaces."""
     NEIGHBOR = "neighbor"
-    """``REACHABLE`` in the kernel's IPv4 neighbour table."""
+    """``REACHABLE`` in the kernel's IPv4 or IPv6 neighbour table."""
     ARP = "arp"
     """Replied to this call's ``arp-scan``."""
 
@@ -90,7 +90,7 @@ class PresentClient:
     mac: str
     """Normalized lowercase MAC address."""
     ip_address: str | None
-    """IPv4 address, if known."""
+    """IPv4 address, if known, else an IPv6 address."""
     sources: frozenset[str]
     """Subset of ``{"wifi", "arp", "neighbor"}``."""
     interface: str | None
