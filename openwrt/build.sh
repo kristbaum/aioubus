@@ -55,14 +55,18 @@ apk="$(basename "$(ls -t "$OUT"/$PKG-*.apk | head -n 1)")"
 echo "installing $apk without LuCI and its feed"
 docker run --rm -v "$(cd "$OUT" && pwd)/$apk:/$apk:ro" -v "$HERE/$PKG/test-version.sh:/test-version.sh:ro" \
   "$ROOTFS_IMAGE" sh -euc '
+  retry() { # the download server drops connections now and then
+    for n in 1 2 3; do "$@" && return; sleep 5; done
+    return 1
+  }
   mkdir -p /var/lock /var/run
   apk del $(apk info 2>/dev/null | grep -E "^(luci|rpcd-mod-luci$)") >/dev/null 2>&1 ||
     { echo "could not remove LuCI"; exit 1; }
   [ ! -e /usr/lib/rpcd/luci.so ] || { echo "rpcd-mod-luci is still installed"; exit 1; }
   # only the feeds the package may depend on: base and packages
   sed -i -E "\,/(base|packages)/packages\.adb$,!d" /etc/apk/repositories.d/*
-  apk update >/dev/null
-  out="$(apk add --allow-untrusted "/$0" 2>&1)" || { echo "$out"; exit 1; }
+  retry apk update >/dev/null
+  out="$(retry apk add --allow-untrusted "/$0" 2>&1)" || { echo "$out"; exit 1; }
   echo "$out"
   echo "$out" | grep -q "apk add rpcd-mod-luci" || { echo "no hint about rpcd-mod-luci"; exit 1; }
   grep -q "^hass:x:10001:10001:" /etc/passwd
