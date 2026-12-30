@@ -274,13 +274,15 @@ async def dhcpv6_leases(lab: Lab) -> None:
     assert not expect.ipv6_only & v4
 
 
-async def ipv6_only_not_present(lab: Lab) -> None:
-    # Detection on the LAN uses ARP and the IPv4 neighbour table, so an
-    # IPv6-only host on the LAN is not reported; dual-stack hosts are.
+async def ipv6_only_present(lab: Lab) -> None:
+    # IPv6-only hosts have nothing to ARP-scan: they are found by an IPv6
+    # ping or the IPv6 neighbour table. Dual-stack hosts are ARP-scanned.
     expect = lab.expect
     need(expect.ipv6_only and expect.arp_scan, "IPv6-only hosts")
     result = await lab.client.get_presence()
-    assert not expect.ipv6_only & result.clients.keys()
+    for mac in expect.ipv6_only:
+        assert {"ping", "neighbor"} & result.clients[mac].sources, mac
+        assert ":" in (result.clients[mac].ip_address or ""), result.clients[mac]
     for mac in expect.ipv6.keys() - expect.ipv6_only:
         assert {"arp", "neighbor"} & result.clients[mac].sources, mac
 
@@ -453,7 +455,7 @@ SCENARIOS: dict[str, dict[str, Scenario]] = {
             arp_scan,
             ipv6_hosts_known,
             dhcpv6_leases,
-            ipv6_only_not_present,
+            ipv6_only_present,
         )
     },
     "stock": {f.__name__: f for f in (luci_parity,)},

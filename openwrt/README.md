@@ -10,7 +10,7 @@ login on an OpenWrt 25.12 router:
 | ACL kept across a plain sysupgrade | yes (listed in `/etc/sysupgrade.conf`) | no, like every package; the login and user are kept |
 | ACL kept across an attended sysupgrade | yes | yes, once the package is in a feed |
 
-Both create the same three things:
+Both create the same things:
 
 - the rpcd ACL group `aioubus` in `/usr/share/rpcd/acl.d/aioubus.json`
   (read-only access to what aioubus uses for presence detection; see the
@@ -19,6 +19,8 @@ Both create the same three things:
   run arp-scan. It accepts only the arguments aioubus sends; an ACL entry
   for arp-scan itself would allow any, `-W <file>` included, which writes
   files as root;
+- the wrapper `/usr/libexec/aioubus-ping6`, which pings IPv6 clients in
+  parallel. It accepts only an interface and IPv6 addresses;
 - a system user `hass` without a shell or password, so it can't log in over
   SSH;
 - an rpcd login `hass` whose password is checked against `/etc/shadow`
@@ -35,7 +37,7 @@ SSH session as root, then run `passwd hass` on its own line. It:
 - installs `rpcd-mod-file`, `rpcd-mod-iwinfo`, `rpcd-mod-luci`,
   `uhttpd-mod-ubus` and `arp-scan`;
 - creates the user `hass` (uid 10001) if it doesn't exist;
-- writes the ACL and the arp-scan wrapper and adds both to
+- writes the ACL and the two wrappers and adds them to
   `/etc/sysupgrade.conf`;
 - gives an existing `hass` login the `aioubus` group, keeping its password,
   or creates the login;
@@ -45,13 +47,13 @@ Running it again changes nothing. It never touches root.
 
 ## Package
 
-`rpcd-acl-aioubus` installs the same ACL and wrapper, the user `hass` and the login. It
+`rpcd-acl-aioubus` installs the same ACL and wrappers, the user `hass` and the login. It
 depends on `rpcd`, `rpcd-mod-file`, `rpcd-mod-iwinfo`, `rpcd-mod-luci` and
 `arp-scan`.
 
 On installation it gives an existing `hass` login the `aioubus` group, or
 creates the login `rpcd.aioubus`, and reloads rpcd. `apk del` removes the
-ACL and the wrapper; the user, the login and the password stay, as with other OpenWrt
+ACL and the wrappers; the user, the login and the password stay, as with other OpenWrt
 packages that create users.
 
 ### Build
@@ -92,8 +94,8 @@ make package/rpcd-acl-aioubus/compile
 
 ```bash
 apk del rpcd-acl-aioubus                          # package only
-rm -f /usr/share/rpcd/acl.d/aioubus.json /usr/libexec/aioubus-arp-scan  # setup block only
-sed -i '\|/usr/share/rpcd/acl.d/aioubus.json|d; \|/usr/libexec/aioubus-arp-scan|d' /etc/sysupgrade.conf
+rm -f /usr/share/rpcd/acl.d/aioubus.json /usr/libexec/aioubus-arp-scan /usr/libexec/aioubus-ping6  # setup block only
+sed -i '\|/usr/share/rpcd/acl.d/aioubus.json|d; \|/usr/libexec/aioubus-arp-scan|d; \|/usr/libexec/aioubus-ping6|d' /etc/sysupgrade.conf
 s="$(uci show rpcd | sed -n "s/^rpcd\.\([^.]*\)\.username='hass'$/\1/p")"
 [ -n "$s" ] && uci delete "rpcd.$s" && uci commit rpcd
 sed -i '/^hass:/d' /etc/passwd /etc/shadow /etc/group
@@ -112,11 +114,12 @@ openwrt/
     └── files/
         ├── aioubus.json               the ACL
         ├── aioubus-arp-scan           arp-scan wrapper that checks its arguments
+        ├── aioubus-ping6              ping6 wrapper that checks its arguments
         └── rpcd-acl-aioubus.defaults  uci-defaults: create or extend the login
 ```
 
 `tests/test_openwrt_files.py` checks that the ACL is the same in
-`setup.sh`, in the package and in the main README, that the wrapper is the
+`setup.sh`, in the package and in the main README, that the wrappers are the
 same in `setup.sh` and in the package, and that the main
 README quotes `setup.sh` unchanged. The QEMU lab in `real_test/` creates its
 restricted account with `setup.sh` (`lab.sh accounts`) and installs the

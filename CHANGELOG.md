@@ -2,6 +2,23 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **IPv6-only clients and networks.** `get_presence()` also reads the IPv6
+  neighbour table, and pings clients without a known IPv4 address on the LAN
+  (new source `ping`, new method `ping_scan()`). A LAN without IPv4 works,
+  too. **Router setup:** paste [`openwrt/setup.sh`](openwrt/setup.sh) again,
+  or update `rpcd-acl-aioubus` to 0.3.0: the ACL allows
+  `/sbin/ip -6 neigh show` and the new wrapper `/usr/libexec/aioubus-ping6`.
+  Older setups keep working for IPv4, without extra logins.
+- `sources` defaults to all four sources. `Presence.status.sources` has
+  `ping` then: `not_applicable` when there is nothing to ping.
+- `PresentClient.ip_address` is an IPv6 address if no IPv4 one is known.
+- `LanInterface` has `ipv6_addresses`; `addresses` is empty on a LAN without
+  IPv4. New: `get_ipv6_neighbors()`, `parse_ping_scan()`, and
+  `parse_ip_neighbors(text, family=6)`.
+- Names also come from DHCPv6 leases.
+
 ## 0.8.0 — 2026-12-30
 
 - README: what replaces `openwrt-luci-rpc`'s `get_all_connected_devices()`,

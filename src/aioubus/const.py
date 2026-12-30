@@ -15,6 +15,10 @@ HOSTAPD_PREFIX: Final = "hostapd."
 #: dnsmasq's lease file when ``dhcp.@dnsmasq[0].leasefile`` is unset.
 DNSMASQ_LEASEFILE: Final = "/tmp/dhcp.leases"  # noqa: S108 - device path
 
+#: Pings IPv6 addresses in parallel (``openwrt/setup.sh`` and
+#: ``rpcd-acl-aioubus`` install it).
+PING_WRAPPER: Final = "/usr/libexec/aioubus-ping6"
+
 #: rpcd's default session timeout in seconds (``RPC_DEFAULT_SESSION_TIMEOUT``).
 DEFAULT_SESSION_TIMEOUT: Final = 300
 

@@ -5,7 +5,7 @@ Nothing is remembered between calls: presence is never computed from history.
 """
 
 import ipaddress
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from types import MappingProxyType
 
 from .models import (
@@ -26,6 +26,7 @@ from .models import (
 SOURCE_WIFI = "wifi"
 SOURCE_ARP = "arp"
 SOURCE_NEIGHBOR = "neighbor"
+SOURCE_PING = "ping"
 
 #: UCI interfaces that are always treated as WAN.
 DEFAULT_WAN_INTERFACES = frozenset({"wan", "wan6"})
@@ -35,6 +36,9 @@ _UNRESOLVED = frozenset({"FAILED", "INCOMPLETE"})
 
 # /31 and /32 are point-to-point links (PPP, tunnels): nothing to scan.
 _MAX_SCAN_PREFIX = 30
+_MAX_IPV6_PREFIX = 126
+# A client collects privacy addresses; a few of them are enough.
+_MAX_PINGS_PER_MAC = 4
 
 
 def _ipv4(value: str) -> ipaddress.IPv4Address | None:
@@ -42,6 +46,26 @@ def _ipv4(value: str) -> ipaddress.IPv4Address | None:
         return ipaddress.IPv4Address(value)
     except ValueError:
         return None
+
+
+def _ipv6(value: str) -> ipaddress.IPv6Address | None:
+    try:
+        return ipaddress.IPv6Address(value)
+    except ValueError:
+        return None
+
+
+def _ipv6_subnets(dev: NetworkDevice) -> tuple[ipaddress.IPv6Interface, ...]:
+    """Return the device's IPv6 subnets, without link-local and point-to-point ones."""
+    subnets: list[ipaddress.IPv6Interface] = []
+    for addr in dev.ipv6_addresses:
+        if (ip := _ipv6(addr.address)) is None or (mask := _ipv6(addr.netmask or "")) is None:
+            continue
+        prefix = int(mask).bit_count()
+        if prefix > _MAX_IPV6_PREFIX or ip.is_link_local or ip.is_loopback:
+            continue
+        subnets.append(ipaddress.IPv6Interface(f"{ip}/{prefix}"))
+    return tuple(subnets)
 
 
 def _uci_words(value: str | tuple[str, ...] | None) -> tuple[str, ...]:
@@ -103,9 +127,13 @@ def wan_devices_from_board(board: BoardJson) -> frozenset[str]:
 
 
 def lan_interfaces(
-    devices: Mapping[str, NetworkDevice], wan_devices: frozenset[str]
+    devices: Mapping[str, NetworkDevice], wan_devices: frozenset[str], *, wan_known: bool = True
 ) -> tuple[LanInterface, ...]:
-    """Devices that are up, have a scannable IPv4 subnet and are not WAN."""
+    """Devices that are up, have a scannable subnet and are not WAN.
+
+    A device with only IPv6 subnets counts if ``wan_known``: an uplink often
+    looks just like that, and the ISP's router is not a client.
+    """
     result: list[LanInterface] = []
     for name in sorted(devices):
         dev = devices[name]
@@ -126,8 +154,11 @@ def lan_interfaces(
             ):
                 continue
             addresses.append(iface)
-        if addresses:
-            result.append(LanInterface(device=name, addresses=tuple(addresses)))
+        subnets = _ipv6_subnets(dev)
+        if addresses or (subnets and wan_known):
+            result.append(
+                LanInterface(device=name, addresses=tuple(addresses), ipv6_addresses=subnets)
+            )
     return tuple(result)
 
 
@@ -184,13 +215,33 @@ def ip_to_macs(
     return result
 
 
+def _known_ipv6(hints: Mapping[str, HostHint], neighbors: Iterable[Neighbor]) -> dict[str, str]:
+    """Best known IPv6 address per MAC: ``REACHABLE`` first, link-local last."""
+    texts: dict[str, list[str]] = {}
+    for neighbor in sorted(neighbors, key=lambda n: not n.reachable):
+        if neighbor.mac is not None and neighbor.state not in _UNRESOLVED:
+            texts.setdefault(neighbor.mac, []).append(neighbor.ip_address)
+    for hint in hints.values():
+        texts.setdefault(hint.mac, []).extend(hint.ipv6_addresses)
+    result: dict[str, str] = {}
+    for mac, candidates in texts.items():
+        ips = [ip for text in candidates if (ip := _ipv6(text)) is not None]
+        if ips:
+            result[mac] = str(min(ips, key=lambda ip: ip.is_link_local))
+    return result
+
+
 def known_ips(
     hints: Mapping[str, HostHint],
     leases: Iterable[DhcpLease],
     neighbors: Iterable[Neighbor],
 ) -> dict[str, str]:
-    """Best known IPv4 address per MAC: neighbour table, then lease, then hint."""
-    result: dict[str, str] = {}
+    """Best known address per MAC: neighbour table, then lease, then hint.
+
+    An IPv6 address only for MACs without an IPv4 one, link-local last.
+    """
+    neighbors = tuple(neighbors)
+    result = _known_ipv6(hints, neighbors)
     for hint in hints.values():
         ip = next((ip for ip in hint.ipv4_addresses if _ipv4(ip) is not None), None)
         if ip is not None:
@@ -200,7 +251,11 @@ def known_ips(
             result[lease.mac] = lease.ip_address
     # REACHABLE entries last, so they win over stale ones for the same MAC.
     for neighbor in sorted(neighbors, key=lambda n: n.reachable):
-        if neighbor.mac is not None and neighbor.state not in _UNRESOLVED:
+        if (
+            neighbor.mac is not None
+            and neighbor.state not in _UNRESOLVED
+            and _ipv4(neighbor.ip_address) is not None
+        ):
             result[neighbor.mac] = neighbor.ip_address
     return result
 
@@ -216,7 +271,8 @@ def hostnames(
     (``nas.lan``) and names for hosts without a lease.
     """
     result = {hint.mac: hint.name for hint in hints.values() if hint.name}
-    for lease in leases:
+    # DHCPv6 leases first, so that an IPv4 lease's name wins.
+    for lease in sorted(leases, key=lambda le: isinstance(le, DhcpLease) and le.family == IPV4):
         if lease.mac is not None and lease.hostname:
             result[lease.mac] = lease.hostname
     return result
@@ -245,6 +301,66 @@ def scan_targets(
     return {dev: tuple(str(ip) for ip in sorted(ips)) for dev, ips in targets.items()}
 
 
+def _ipv6_neighbors(
+    neighbors: Iterable[Neighbor], lan_devices: frozenset[str]
+) -> list[tuple[str, ipaddress.IPv6Address, str, bool]]:
+    """List resolved IPv6 neighbours on LAN devices: (MAC, IP, device, reachable).
+
+    Link-local addresses come first: unlike privacy addresses they don't change.
+    """
+    result = [
+        (n.mac, ip, n.device, n.reachable)
+        for n in neighbors
+        if n.mac is not None
+        and n.device is not None
+        and n.device in lan_devices
+        and n.state not in _UNRESOLVED
+        and (ip := _ipv6(n.ip_address)) is not None
+    ]
+    return sorted(result, key=lambda entry: (not entry[1].is_link_local, entry[1]))
+
+
+def ping_targets(
+    lan: Iterable[LanInterface],
+    hints: Mapping[str, HostHint],
+    neighbors: Iterable[Neighbor],
+    skip_macs: frozenset[str],
+) -> dict[str, tuple[str, ...]]:
+    """IPv6 addresses to ping per LAN device, a few per MAC.
+
+    Neighbour table entries name their device, which a link-local address
+    needs; host hints add addresses the table has dropped. A MAC that is
+    ``REACHABLE`` over IPv6 needs no ping.
+    """
+    lan = tuple(lan)
+    table = _ipv6_neighbors(neighbors, frozenset(iface.device for iface in lan))
+    skip = skip_macs | {mac for mac, _, _, reachable in table if reachable}
+    # MAC → IP → device, in the order to try them.
+    found: dict[str, dict[ipaddress.IPv6Address, str]] = {}
+    for mac, ip, device, _ in table:
+        found.setdefault(mac, {}).setdefault(ip, device)
+    for hint in hints.values():
+        for ip in filter(None, map(_ipv6, hint.ipv6_addresses)):
+            known = next((iface.device for iface in lan if iface.contains(ip)), None)
+            if known is not None:
+                found.setdefault(hint.mac, {}).setdefault(ip, known)
+    targets: dict[str, list[str]] = {}
+    for mac in sorted(found.keys() - skip):
+        for ip, device in list(found[mac].items())[:_MAX_PINGS_PER_MAC]:
+            targets.setdefault(device, []).append(str(ip))
+    return {device: tuple(ips) for device, ips in targets.items()}
+
+
+def _scan_replies(
+    scans: Mapping[str, Mapping[str, Mapping[str, str]]],
+) -> Iterator[tuple[str, str, str, str]]:
+    """Flatten source → LAN device → MAC → IP into (source, MAC, device, IP)."""
+    for source, devices in scans.items():
+        for device, replies in devices.items():
+            for mac, ip in replies.items():
+                yield source, mac, device, ip
+
+
 def combine(
     *,
     wifi: Mapping[str, str],
@@ -254,11 +370,13 @@ def combine(
     own_macs: frozenset[str],
     ips: Mapping[str, str],
     names: Mapping[str, str] | None = None,
+    ping: Mapping[str, Mapping[str, str]] | None = None,
 ) -> Mapping[str, PresentClient]:
     """Apply the presence rule to one call's observations.
 
     Present ⇔ authorized on a local AP (``wifi``: MAC → AP interface), or
-    replied to this call's ARP scan (``arp``: LAN device → MAC → IP), or
+    replied to this call's ARP scan (``arp``: LAN device → MAC → IP) or IPv6
+    ping (``ping``, same shape), or
     ``REACHABLE`` in the neighbour table on a LAN device.
     """
     sources: dict[str, set[str]] = {}
@@ -269,15 +387,15 @@ def combine(
         sources.setdefault(mac, set()).add(source)
         if iface is not None:
             interface.setdefault(mac, iface)
-        if ip is not None:
-            address.setdefault(mac, ip)
+        # ``ips`` has the best IPv6 address; one from here must not hide an IPv4 one.
+        if _ipv4(ip or "") is not None:
+            address.setdefault(mac, ip or "")
 
     for mac, ap in wifi.items():
         mark(mac, SOURCE_WIFI, ap, None)
-    for device, replies in arp.items():
-        for mac, ip in replies.items():
-            if mac not in own_macs:
-                mark(mac, SOURCE_ARP, device, ip)
+    for source, mac, device, ip in _scan_replies({SOURCE_ARP: arp, SOURCE_PING: ping or {}}):
+        if mac not in own_macs:
+            mark(mac, source, device, ip)
     for neighbor in neighbors:
         if (
             neighbor.reachable

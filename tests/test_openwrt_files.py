@@ -2,18 +2,22 @@
 
 ``openwrt/setup.sh`` is the copy-paste block, the README quotes it verbatim
 (``real_test/lab.sh`` runs it), and the package installs
-``files/aioubus.json`` and ``files/aioubus-arp-scan``, which must be the ACL
-and the arp-scan wrapper the block writes.
+``files/aioubus.json``, ``files/aioubus-arp-scan`` and ``files/aioubus-ping6``,
+which must be the ACL and the wrappers the block writes.
 """
 
 import json
 import re
+import subprocess
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 SETUP = ROOT / "openwrt" / "setup.sh"
 ACL = ROOT / "openwrt" / "rpcd-acl-aioubus" / "files" / "aioubus.json"
 WRAPPER = ROOT / "openwrt" / "rpcd-acl-aioubus" / "files" / "aioubus-arp-scan"
+PING = ROOT / "openwrt" / "rpcd-acl-aioubus" / "files" / "aioubus-ping6"
 
 
 def readme_block(lang: str, after: str) -> str:
@@ -34,14 +38,50 @@ def test_setup_block_writes_package_acl() -> None:
     assert match.group(1) == ACL.read_text()
 
 
-def test_setup_block_writes_package_wrapper() -> None:
-    match = re.search(r"<<'WRAPPER'\n(.*?)^WRAPPER$", SETUP.read_text(), re.MULTILINE | re.DOTALL)
+@pytest.mark.parametrize(("tag", "wrapper"), [("WRAPPER", WRAPPER), ("PING6", PING)])
+def test_setup_block_writes_package_wrapper(tag: str, wrapper: Path) -> None:
+    match = re.search(rf"<<'{tag}'\n(.*?)^{tag}$", SETUP.read_text(), re.MULTILINE | re.DOTALL)
     assert match is not None
-    assert match.group(1) == WRAPPER.read_text()
+    assert match.group(1) == wrapper.read_text()
 
 
-def test_wrapper_is_executable() -> None:
-    assert WRAPPER.stat().st_mode & 0o111
+@pytest.mark.parametrize("wrapper", [WRAPPER, PING])
+def test_wrapper_is_executable(wrapper: Path) -> None:
+    assert wrapper.stat().st_mode & 0o111
+
+
+def ping_wrapper(*arguments: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603 - our own script
+        ["/bin/sh", str(PING), *arguments], capture_output=True, text=True, check=False
+    )
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        [],
+        ["-I", "br-lan"],
+        ["-f", "::1", "::1"],
+        ["-I", "-x", "::1"],
+        ["-I", "br-lan;id", "::1"],
+        ["-I", "a-name-of-16-char", "::1"],
+        ["-I", "br-lan", "-f"],
+        ["-I", "br-lan", "192.168.1.1"],
+        ["-I", "br-lan", "fe80::1%lo"],
+        ["-I", "br-lan", "::1 -f"],
+        ["-I", "br-lan", "1:" * 20],
+        ["-I", "br-lan", *["::1"] * 65],
+    ],
+)
+def test_ping_wrapper_refuses(arguments: list[str]) -> None:
+    run = ping_wrapper(*arguments)
+    assert run.returncode == 2
+    assert run.stderr.startswith("aioubus-ping6: ")
+    assert run.stdout == ""
+
+
+def test_ping_wrapper_check() -> None:
+    assert ping_wrapper("--check").returncode == 0
 
 
 def test_readme_shows_package_acl() -> None:

@@ -3,6 +3,7 @@
 import ipaddress
 import itertools
 import re
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Self
 
@@ -12,7 +13,7 @@ from aioubus._parse import (
     opt_str,
 )
 
-from ._base import _payload
+from ._base import IPV4, IPV6, AddressFamily, _payload
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,7 +37,7 @@ class ExecResult:
 
 @dataclass(frozen=True, slots=True)
 class Neighbor:
-    """One entry of the kernel's IPv4 neighbour (ARP) table."""
+    """One entry of the kernel's IPv4 (ARP) or IPv6 (NDP) neighbour table."""
 
     ip_address: str
     device: str | None
@@ -55,20 +56,23 @@ class Neighbor:
 _STATE_RE = re.compile(r"[A-Z_]+")
 
 
-def parse_ip_neighbors(text: str) -> tuple[Neighbor, ...]:
+def parse_ip_neighbors(text: str, family: AddressFamily = IPV4) -> tuple[Neighbor, ...]:
     """Parse the output of ``ip -4 neigh show`` (busybox or iproute2).
+
+    For ``ip -6 neigh show``, pass ``family=IPV6``.
 
     Lines look like ``<ip> dev <dev> lladdr <mac> [router] [used …] <STATE>``.
     Spacing varies between implementations, so the line is tokenized; lines
-    that do not start with an IPv4 address are skipped.
+    that do not start with an address of ``family`` are skipped.
     """
+    address = ipaddress.IPv4Address if family == IPV4 else ipaddress.IPv6Address
     neighbors: list[Neighbor] = []
     for line in text.splitlines():
         tokens = line.split()
         if not tokens:
             continue
         try:
-            ip = str(ipaddress.IPv4Address(tokens[0]))
+            ip = str(address(tokens[0]))
         except ValueError:
             continue
         device = mac = state = None
@@ -110,17 +114,52 @@ def parse_arp_scan(text: str) -> dict[str, str]:
     return replies
 
 
+def parse_ping_scan(text: str, targets: Collection[str]) -> dict[str, str]:
+    """Parse the ``aioubus-ping6`` wrapper's output into ``{mac: ip}``.
+
+    ``reply <ip>`` lines name the targets that answered; the neighbour table
+    after them has the MACs. A target that is ``REACHABLE`` there answered
+    the router's neighbour solicitation and counts too, even if it drops
+    pings. The first address per MAC wins.
+    """
+    answered = {
+        str(ip)
+        for line in text.splitlines()
+        if line.startswith("reply ") and (ip := _ipv6(line.removeprefix("reply "))) is not None
+    }
+    replies: dict[str, str] = {}
+    for neighbor in parse_ip_neighbors(text, IPV6):
+        if (
+            neighbor.mac is not None
+            and neighbor.ip_address in targets
+            and (neighbor.ip_address in answered or neighbor.reachable)
+        ):
+            replies.setdefault(neighbor.mac, neighbor.ip_address)
+    return replies
+
+
+def _ipv6(value: str) -> ipaddress.IPv6Address | None:
+    try:
+        return ipaddress.IPv6Address(value.strip())
+    except ValueError:
+        return None
+
+
 @dataclass(frozen=True, slots=True)
 class LanInterface:
-    """A LAN-side network device of the router with its IPv4 subnets."""
+    """A LAN-side network device of the router with its subnets."""
 
     device: str
     """Kernel device name, e.g. ``br-lan`` or ``eth0.10``."""
     addresses: tuple[ipaddress.IPv4Interface, ...]
-    """The router's addresses on this device, with prefix length."""
+    """The router's IPv4 addresses on this device, with prefix length."""
+    ipv6_addresses: tuple[ipaddress.IPv6Interface, ...] = ()
+    """The router's IPv6 addresses on this device, link-local ones left out."""
 
-    def contains(self, ip: ipaddress.IPv4Address) -> bool:
+    def contains(self, ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
         """Whether ``ip`` is a host address in one of this device's subnets."""
+        if isinstance(ip, ipaddress.IPv6Address):
+            return any(ip in iface.network for iface in self.ipv6_addresses)
         return any(
             ip in iface.network
             and ip not in {iface.network.network_address, iface.network.broadcast_address}

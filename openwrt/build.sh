@@ -28,7 +28,7 @@ docker run --rm -i -v "$HERE/$PKG:/src:ro" "$SDK_IMAGE" sh -euc '
     echo "$dump"
     for want in "arch: noarch" "license: GPL-3.0-or-later" \
         "rpcd-mod-luci" "rpcd-mod-iwinfo" "rpcd-mod-file" "arp-scan" \
-        "aioubus.json" "aioubus-arp-scan" "90-'"$PKG"'"; do
+        "aioubus.json" "aioubus-arp-scan" "aioubus-ping6" "90-'"$PKG"'"; do
       echo "$dump" | grep -q -- "$want" || { echo "missing in package: $want"; exit 1; }
     done
     mkdir /tmp/x
@@ -37,6 +37,8 @@ docker run --rm -i -v "$HERE/$PKG:/src:ro" "$SDK_IMAGE" sh -euc '
     cmp /tmp/x/etc/uci-defaults/90-'"$PKG"' /src/files/'"$PKG"'.defaults
     cmp /tmp/x/usr/libexec/aioubus-arp-scan /src/files/aioubus-arp-scan
     test -x /tmp/x/usr/libexec/aioubus-arp-scan
+    cmp /tmp/x/usr/libexec/aioubus-ping6 /src/files/aioubus-ping6
+    test -x /tmp/x/usr/libexec/aioubus-ping6
     test -x /tmp/x/etc/uci-defaults/90-'"$PKG"'
     echo "package OK: $apk_file"
   } >&2

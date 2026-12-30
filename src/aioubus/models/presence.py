@@ -12,9 +12,12 @@ class PresenceSource(StrEnum):
     WIFI = "wifi"
     """Authorized on one of the router's own AP interfaces."""
     NEIGHBOR = "neighbor"
-    """``REACHABLE`` in the kernel's IPv4 neighbour table."""
+    """``REACHABLE`` in the kernel's IPv4 or IPv6 neighbour table."""
     ARP = "arp"
     """Replied to this call's ``arp-scan``."""
+    PING = "ping"
+    """Replied to this call's IPv6 ping. Only clients without a known IPv4
+    address on the LAN are pinged; the others are ARP-scanned."""
 
 
 class PresenceInput(StrEnum):
@@ -39,7 +42,8 @@ class CapabilityReason(StrEnum):
 
     OK = "ok"
     NOT_APPLICABLE = "not_applicable"
-    """Nothing to read, e.g. no enabled AP interface for ``wifi``. Not an error."""
+    """Nothing to read, e.g. no enabled AP interface for ``wifi`` or no
+    IPv6-only client for ``ping``. Not an error."""
     ACL_DENIED = "acl_denied"
     """The session's ACL does not grant a call the source needs."""
     NOT_INSTALLED = "not_installed"
@@ -90,9 +94,9 @@ class PresentClient:
     mac: str
     """Normalized lowercase MAC address."""
     ip_address: str | None
-    """IPv4 address, if known."""
+    """IPv4 address, if known, else an IPv6 address."""
     sources: frozenset[str]
-    """Subset of ``{"wifi", "arp", "neighbor"}``."""
+    """Subset of ``{"wifi", "arp", "neighbor", "ping"}``."""
     interface: str | None
     """AP interface for Wi-Fi clients, LAN device otherwise."""
     hostname: str | None = None

@@ -29,6 +29,7 @@ from .const import (
     DNSMASQ_LEASEFILE,
     HOSTAPD_PREFIX,
     NULL_SESSION_ID,
+    PING_WRAPPER,
     JsonRpcError,
     UbusStatus,
 )
@@ -49,6 +50,7 @@ from .exceptions import (
     error_for_status,
 )
 from .models import (
+    IPV6,
     BoardJson,
     Capabilities,
     DhcpLease,
@@ -75,6 +77,7 @@ from .models import (
     parse_ip_neighbors,
     parse_iwinfo_assoclist,
     parse_odhcpd_leases,
+    parse_ping_scan,
     parse_uci_config,
     parse_uci_section,
     parse_uci_value,
@@ -108,6 +111,9 @@ IP_COMMAND = "/sbin/ip"
 # The exact argument list: rpcd matches `file exec` ACL entries that carry
 # arguments against the whole command line, and root's LuCI ACL has this one.
 _IP_NEIGH_PARAMS = ("-4", "neigh", "show")
+_IP6_NEIGH_PARAMS = ("-6", "neigh", "show")
+# PING_WRAPPER refuses more addresses than this.
+_PING_CHUNK = 64
 _ARP_SCAN_CHUNK = 256
 _MAX_ARP_SCAN_RETRY = 10
 _STDERR_EXCERPT = 200
@@ -780,6 +786,43 @@ class UbusClient:
         """
         return parse_ip_neighbors(await self._exec_checked(IP_COMMAND, _IP_NEIGH_PARAMS))
 
+    async def get_ipv6_neighbors(self) -> tuple[Neighbor, ...]:
+        """Read the kernel's IPv6 neighbour table (``/sbin/ip -6 neigh show``).
+
+        Root's default ACL allows this command line too.
+        """
+        return parse_ip_neighbors(await self._exec_checked(IP_COMMAND, _IP6_NEIGH_PARAMS), IPV6)
+
+    async def ping_scan(self, interface: str, targets: Sequence[str]) -> dict[str, str]:
+        """Ping IPv6 ``targets`` on ``interface``; return ``{mac: ip}`` of replies.
+
+        Runs the wrapper ``/usr/libexec/aioubus-ping6`` (``openwrt/setup.sh``,
+        ``rpcd-acl-aioubus``) through ``file exec``, at most 64 targets per
+        call. It needs no extra package. Link-local addresses are given
+        without a scope; ``interface`` is their scope. A client that drops
+        pings can still be found if it answers the router's neighbour
+        solicitation meanwhile.
+
+        Raises :class:`ValueError` for an invalid interface name or target;
+        :class:`UbusNotFoundError` if the wrapper is not installed;
+        :class:`UbusPermissionError` if the ACL does not allow it;
+        :class:`UbusCallError` if it exits with an error.
+        """
+        async with self._deadline("ping_scan"):
+            if not _IFNAME_RE.fullmatch(interface):
+                raise ValueError(f"invalid interface name: {interface!r}")
+            addresses = [ipaddress.IPv6Address(target) for target in targets]
+            if any(ip.scope_id is not None or ip.ipv4_mapped is not None for ip in addresses):
+                raise ValueError("targets must be plain IPv6 addresses without a scope")
+            ips = list(dict.fromkeys(str(ip) for ip in addresses))
+            replies: dict[str, str] = {}
+            for start in range(0, len(ips), _PING_CHUNK):
+                chunk = ips[start : start + _PING_CHUNK]
+                stdout = await self._exec_checked(PING_WRAPPER, ["-I", interface, *chunk])
+                for mac, ip in parse_ping_scan(stdout, frozenset(chunk)).items():
+                    replies.setdefault(mac, ip)
+            return replies
+
     async def arp_scan(
         self, interface: str, targets: Sequence[str], *, retry: int = 2
     ) -> dict[str, str]:
@@ -814,17 +857,18 @@ class UbusClient:
             return replies
 
     async def list_lan_interfaces(self) -> tuple[LanInterface, ...]:
-        """Router devices on the LAN side: up, with an IPv4 subnet, not WAN.
+        """Router devices on the LAN side: up, with a subnet, not WAN.
 
         WAN devices are the UCI ``network`` interfaces ``wan``, ``wan6`` and
         those in the firewall zone ``wan``; ``board.json`` is the fallback.
         Bridges and VLAN devices (``br-lan``, ``eth0.10``) are included.
-        Requires ``rpcd-mod-luci`` (``getNetworkDevices``).
+        A device with IPv6 subnets only is included if the WAN devices could
+        be read. Requires ``rpcd-mod-luci`` (``getNetworkDevices``).
         """
         async with self._deadline("list_lan_interfaces"):
             devices = await self.get_network_devices()
-            wan_devices, _ = await Observation(self, Probe(self._acl)).wan()
-            return _presence.lan_interfaces(devices, wan_devices)
+            wan_devices, wan_status = await Observation(self, Probe(self._acl)).wan()
+            return _presence.lan_interfaces(devices, wan_devices, wan_known=wan_status.usable)
 
     async def _observe(
         self,
@@ -852,14 +896,16 @@ class UbusClient:
         A client is present if, during this call, it is associated and
         authorized on a local AP interface (``iwinfo assoclist``, or
         ``hostapd get_clients`` where iwinfo is unavailable), **or** it
-        replied to an ARP scan (``arp-scan``), **or** the kernel's neighbour
-        table has it as ``REACHABLE`` on a LAN device. Nothing is carried
-        over from earlier calls.
+        replied to an ARP scan (``arp-scan``) or an IPv6 ping, **or** the
+        kernel's IPv4 or IPv6 neighbour table has it as ``REACHABLE`` on a LAN
+        device. Nothing is carried over from earlier calls.
 
         ARP targets are the IPv4 addresses that host hints, DHCPv4 leases
         and the neighbour table know on a LAN subnet, minus the router's own
         addresses and clients already seen on Wi-Fi. Whole subnets are never
-        scanned.
+        scanned. Clients that are not ARP-scanned, because no IPv4 address is
+        known for them, are pinged at the IPv6 addresses that host hints and
+        the neighbour table know.
 
         ``sources`` limits the work to what the caller tracks: with only
         ``"wifi"``, no LAN devices, neighbour table or ARP scan are read.

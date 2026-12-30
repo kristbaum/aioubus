@@ -63,6 +63,7 @@ from .models import (
     parse_ip_neighbors,
     parse_iwinfo_assoclist,
     parse_odhcpd_leases,
+    parse_ping_scan,
 )
 
 __version__ = "0.8.0"
@@ -126,4 +127,5 @@ __all__ = [
     "parse_ip_neighbors",
     "parse_iwinfo_assoclist",
     "parse_odhcpd_leases",
+    "parse_ping_scan",
 ]

@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 from . import _presence
 from ._acl import SessionAcl
-from .const import DNSMASQ_LEASEFILE, HOSTAPD_PREFIX
+from .const import DNSMASQ_LEASEFILE, HOSTAPD_PREFIX, PING_WRAPPER, UbusStatus
 from .exceptions import (
     UbusArpScanUnavailableError,
     UbusAuthenticationError,
@@ -27,6 +27,7 @@ from .models import (
     Capabilities,
     CapabilityReason,
     DnsmasqLease,
+    Neighbor,
     OdhcpdLease,
     Presence,
     PresenceInput,
@@ -284,6 +285,51 @@ class Observation:
                 _LOGGER.debug("arp-scan on %s failed: %s", device, err)
         return replies
 
+    async def ping(
+        self, targets: Mapping[str, tuple[str, ...]], *, scan: bool, devices_known: bool
+    ) -> tuple[dict[str, dict[str, str]], SourceStatus]:
+        """Ping IPv6-only clients; ``scan=False`` only checks that the wrapper runs."""
+        if not self.probe.allows("file", "exec"):
+            return {}, self.probe.denied("file")
+        if scan and not targets:
+            # The usual case: every known client has IPv4. Costs no request.
+            return {}, _NOT_REQUESTED
+        replies: dict[str, dict[str, str]] = {}
+        try:
+            if not scan:
+                await self.client._exec_checked(PING_WRAPPER, ["--check"])  # noqa: SLF001
+            else:
+                for device, ips in targets.items():
+                    replies[device] = await self.client.ping_scan(device, ips)
+        except _FATAL_ERRORS:
+            raise
+        except UbusError as err:
+            _LOGGER.debug("IPv6 ping unavailable: %s", err)
+            if isinstance(err, UbusNotFoundError) and err.status == UbusStatus.NOT_FOUND:
+                # The wrapper is missing, not rpcd-mod-file; no feed has it yet.
+                return replies, SourceStatus(CapabilityReason.NOT_INSTALLED)
+            return replies, _status_for(err, "file")
+        if not devices_known:
+            missing = frozenset({PresenceInput.NETWORK_DEVICES})
+            return replies, SourceStatus(CapabilityReason.MISSING_DEPENDENCY, missing=missing)
+        return replies, _OK
+
+    async def neighbors(self, *, ipv6: bool) -> tuple[tuple[Neighbor, ...] | None, SourceStatus]:
+        """Both neighbour tables; the status is the IPv4 one's.
+
+        ACLs from before IPv6 support allow only the IPv4 command, which is
+        no fault: rpcd answers the other one with status 6, without a re-login.
+        """
+        ipv4, status = await self.probe.attempt(
+            "neighbour table", "file", "exec", self.client.get_ipv4_neighbors
+        )
+        if not ipv6 or not self.probe.grants("file", "exec"):
+            return ipv4, status
+        found = await optional("IPv6 neighbour table", self.client.get_ipv6_neighbors())
+        if ipv4 is None and found is None:
+            return None, status
+        return (*(ipv4 or ()), *(found or ())), status
+
     async def lease_file_names(self) -> dict[str, str]:
         """Names from the lease file or odhcpd, for ACLs without ``luci-rpc``."""
         leases: list[DnsmasqLease | OdhcpdLease] = []
@@ -303,7 +349,8 @@ class Observation:
     async def presence(self, sources: frozenset[PresenceSource], *, scan: bool) -> Presence:
         """Observe ``sources`` once; ``scan=False`` only checks that arp-scan runs."""
         want_wifi = PresenceSource.WIFI in sources
-        want_lan = bool(sources & {PresenceSource.ARP, PresenceSource.NEIGHBOR})
+        want_lan = bool(sources - {PresenceSource.WIFI})
+        want_ipv6 = bool(sources & {PresenceSource.NEIGHBOR, PresenceSource.PING})
         try:
             async with asyncio.TaskGroup() as tg:
                 wifi_t = tg.create_task(self.wifi() if want_wifi else _no_wifi())
@@ -328,16 +375,10 @@ class Observation:
                         "DHCP leases",
                         "luci-rpc",
                         "getDHCPLeases",
-                        lambda: self.client.get_dhcp_leases(4),
+                        lambda: self.client.get_dhcp_leases(0),
                     )
                 )
-                neigh_t = tg.create_task(
-                    self.probe.attempt(
-                        "neighbour table", "file", "exec", self.client.get_ipv4_neighbors
-                    )
-                    if want_lan
-                    else _skipped()
-                )
+                neigh_t = tg.create_task(self.neighbors(ipv6=want_ipv6) if want_lan else _skipped())
         except ExceptionGroup as group:
             raise group.exceptions[0] from None
 
@@ -355,7 +396,7 @@ class Observation:
         neighbors = neighbors or ()
         wifi, wifi_status = wifi_t.result()
 
-        lan = _presence.lan_interfaces(devices or {}, wan_devices)
+        lan = _presence.lan_interfaces(devices or {}, wan_devices, wan_known=wan_status.usable)
         own_ips, own_macs = _presence.own_addresses(devices or {})
         statuses: dict[PresenceSource, SourceStatus] = {}
         inputs: dict[PresenceInput, SourceStatus] = {
@@ -369,10 +410,26 @@ class Observation:
             statuses[PresenceSource.WIFI] = wifi_status
 
         arp: dict[str, dict[str, str]] = {}
+        ping: dict[str, dict[str, str]] = {}
+        candidates = _presence.ip_to_macs(hints, leases, neighbors)
+        if PresenceSource.PING in sources:
+            has_ipv4 = {
+                mac
+                for ip, macs in candidates.items()
+                if any(iface.contains(ip) for iface in lan)
+                for mac in macs
+            }
+            ping, statuses[PresenceSource.PING] = await self.ping(
+                _presence.ping_targets(
+                    lan, hints, neighbors, own_macs | frozenset(wifi) | has_ipv4
+                ),
+                scan=scan,
+                devices_known=devices is not None,
+            )
         if PresenceSource.ARP in sources:
             targets = _presence.scan_targets(
                 lan,
-                _presence.ip_to_macs(hints, leases, neighbors),
+                candidates,
                 own_ips,
                 own_macs | frozenset(wifi),
             )
@@ -401,6 +458,7 @@ class Observation:
                 own_macs=own_macs,
                 ips=_presence.known_ips(hints, leases, neighbors),
                 names=names,
+                ping=ping,
             ),
             wifi_available=wifi_status.reason is CapabilityReason.OK,
             arp_scan_available=arp_status is not None and arp_status.reason in _ARP_SCAN_WORKS,

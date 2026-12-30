@@ -24,6 +24,7 @@ from .lan import (
     Neighbor,
     parse_arp_scan,
     parse_ip_neighbors,
+    parse_ping_scan,
 )
 from .presence import (
     Capabilities,
@@ -94,6 +95,7 @@ __all__ = [
     "parse_ip_neighbors",
     "parse_iwinfo_assoclist",
     "parse_odhcpd_leases",
+    "parse_ping_scan",
     "parse_uci_config",
     "parse_uci_section",
     "parse_uci_value",

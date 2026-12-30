@@ -117,6 +117,7 @@ async def test_presence_old_docs_acl_skips_denied_calls(
         PresenceSource.WIFI: SourceStatus(CapabilityReason.OK),
         PresenceSource.ARP: SourceStatus(CapabilityReason.ACL_DENIED),
         PresenceSource.NEIGHBOR: SourceStatus(CapabilityReason.ACL_DENIED),
+        PresenceSource.PING: SourceStatus(CapabilityReason.ACL_DENIED),
     }
     assert status.inputs[PresenceInput.HOST_HINTS].reason is CapabilityReason.ACL_DENIED
     assert status.inputs[PresenceInput.NETWORK_DEVICES].reason is CapabilityReason.ACL_DENIED
@@ -126,7 +127,13 @@ async def test_presence_old_docs_acl_skips_denied_calls(
 async def test_presence_status_all_ok(client: UbusClient, router: Router) -> None:
     status = (await client.get_presence()).status
 
-    assert all(s.reason is CapabilityReason.OK for s in status.sources.values())
+    # Every client has IPv4, so there was nothing to ping.
+    assert status.sources[PresenceSource.PING].reason is CapabilityReason.NOT_APPLICABLE
+    assert all(
+        s.reason is CapabilityReason.OK
+        for source, s in status.sources.items()
+        if source is not PresenceSource.PING
+    )
     assert set(status.sources) == set(PresenceSource)
     assert set(status.inputs) == set(PresenceInput)
 
@@ -235,7 +242,9 @@ async def test_presence_with_the_documented_acl(
     assert result_.wifi_available
     assert WIFI_MAC in result_.clients
     status = result_.status
-    assert all(s.reason is CapabilityReason.OK for s in status.sources.values()), status
+    ping = status.sources[PresenceSource.PING]
+    assert ping.reason is CapabilityReason.NOT_APPLICABLE
+    assert all(s.reason is CapabilityReason.OK for s in status.sources.values() if s != ping)
     # Nothing counted as denied: no periodic re-login to refresh the ACL.
     client._login_at -= 601
     await client.get_presence()

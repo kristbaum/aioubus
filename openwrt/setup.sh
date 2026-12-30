@@ -26,7 +26,9 @@ cat > /usr/share/rpcd/acl.d/aioubus.json <<'ACL'
 			"file": {
 				"/tmp/dhcp.leases": [ "read" ],
 				"/usr/libexec/aioubus-arp-scan": [ "exec" ],
-				"/sbin/ip -4 neigh show": [ "exec" ]
+				"/usr/libexec/aioubus-ping6": [ "exec" ],
+				"/sbin/ip -4 neigh show": [ "exec" ],
+				"/sbin/ip -6 neigh show": [ "exec" ]
 			}
 		}
 	}
@@ -89,8 +91,54 @@ done
 
 exec /usr/bin/arp-scan -I "$iface" -q -x "--retry=$retry" "$@"
 WRAPPER
-chmod 755 /usr/libexec/aioubus-arp-scan
-for f in /usr/share/rpcd/acl.d/aioubus.json /usr/libexec/aioubus-arp-scan; do
+cat > /usr/libexec/aioubus-ping6 <<'PING6'
+#!/bin/sh
+# Pings IPv6 clients for the rpcd ACL group "aioubus", then prints the
+# router's IPv6 neighbour table, which has their MAC addresses.
+# Accepts only what aioubus sends: "--check", or
+# "-I <interface> <IPv6 address>..." with at most 64 addresses.
+
+refuse() {
+	echo "aioubus-ping6: $1" >&2
+	exit 2
+}
+
+if [ "$#" -eq 1 ] && [ "$1" = --check ]; then
+	exit 0
+fi
+
+[ "$#" -ge 3 ] && [ "$#" -le 66 ] && [ "$1" = -I ] ||
+	refuse "unsupported arguments"
+iface="$2"
+case "$iface" in
+	[A-Za-z0-9_]*) ;;
+	*) refuse "invalid interface" ;;
+esac
+case "$iface" in
+	*[!A-Za-z0-9_.:@-]*) refuse "invalid interface" ;;
+esac
+[ "${#iface}" -le 15 ] || refuse "invalid interface"
+shift 2
+for ip in "$@"; do
+	case "$ip" in
+		*[!0-9a-f:]*) refuse "invalid address" ;;
+		*:*:*) ;;
+		*) refuse "invalid address" ;;
+	esac
+	[ "${#ip}" -le 39 ] || refuse "invalid address"
+done
+
+for ip in "$@"; do
+	{
+		/bin/ping6 -c 1 -W 1 -I "$iface" "$ip" ||
+			/bin/ping6 -c 1 -W 2 -I "$iface" "$ip"
+	} >/dev/null 2>&1 && echo "reply $ip" &
+done
+wait
+exec /sbin/ip -6 neigh show
+PING6
+chmod 755 /usr/libexec/aioubus-arp-scan /usr/libexec/aioubus-ping6
+for f in /usr/share/rpcd/acl.d/aioubus.json /usr/libexec/aioubus-arp-scan /usr/libexec/aioubus-ping6; do
   grep -qxF "$f" /etc/sysupgrade.conf || echo "$f" >> /etc/sysupgrade.conf
 done
 s=$(uci -q show rpcd | sed -n "s/^rpcd\.\([^.]*\)\.username='hass'$/\1/p" | head -n 1)
