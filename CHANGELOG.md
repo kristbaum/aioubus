@@ -2,7 +2,7 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.9.0 — 2026-12-30
 
 - **IPv6-only clients and networks.** `get_presence()` also reads the IPv6
   neighbour table: a client that is `REACHABLE` there is present, with the
