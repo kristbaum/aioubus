@@ -2,7 +2,7 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.8.0 — 2026-12-30
 
 - README: what replaces `openwrt-luci-rpc`'s `get_all_connected_devices()`,
   and what was checked on OpenWrt `main`. No library change.
