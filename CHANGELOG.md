@@ -4,7 +4,7 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
-- `rpcd-acl-aioubus` 0.3.0-r2 is meant for the OpenWrt packages feed instead
+- `rpcd-acl-aioubus` 0.3.1 is meant for the OpenWrt packages feed instead
   of the LuCI feed, so it no longer depends on `rpcd-mod-luci`. Routers with
   LuCI have it already; without LuCI, run `apk add rpcd-mod-luci`. If it is
   missing, `get_presence()` reports the router's own Wi-Fi clients only, as

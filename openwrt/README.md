@@ -86,7 +86,7 @@ installs on every target.
 Install a package you built yourself with:
 
 ```bash
-apk add --allow-untrusted ./rpcd-acl-aioubus-0.3.0-r2.apk
+apk add --allow-untrusted ./rpcd-acl-aioubus-0.3.1-r1.apk
 passwd hass
 ```
 

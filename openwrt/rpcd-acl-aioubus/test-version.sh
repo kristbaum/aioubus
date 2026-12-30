@@ -4,7 +4,7 @@
 # package's: check instead that it runs arp-scan and refuses -W.
 
 wrapper=/usr/libexec/aioubus-arp-scan
-"$wrapper" --version 2>&1 | grep -q '^arp-scan ' || exit 1
+"$wrapper" --version 2>&1 | grep '^arp-scan ' || exit 1
 if "$wrapper" -I lo -q -x --retry=1 -W /tmp/aioubus-test 127.0.0.1 2>/dev/null; then
 	exit 1
 fi

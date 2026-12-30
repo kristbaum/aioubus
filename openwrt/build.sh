@@ -3,6 +3,7 @@
 #
 # Usage: openwrt/build.sh [out_dir]       default out_dir: openwrt/dist
 #        SDK_IMAGE=openwrt/sdk:<target>-<version> openwrt/build.sh
+#        <version> can be SNAPSHOT (OpenWrt main) for SDK_IMAGE and ROOTFS_IMAGE
 #
 # Runs the Makefile check, builds the apk, and verifies its metadata and
 # files against the sources. Then installs it on an OpenWrt rootfs without
@@ -23,6 +24,7 @@ mkdir -p "$OUT"
 # comes back as a tar stream on stdout, so the host's uid doesn't matter.
 docker run --rm -i -v "$HERE/$PKG:/src:ro" "$SDK_IMAGE" sh -euc '
   {
+    [ -d package ] || ./setup.sh # snapshot images download the SDK first
     cp -r /src package/'"$PKG"'
     make defconfig >/dev/null
     make package/'"$PKG"'/check V=s
