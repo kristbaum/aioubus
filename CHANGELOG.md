@@ -4,9 +4,10 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
-- `rpcd-acl-aioubus` 0.3.1 is meant for the OpenWrt packages feed instead
-  of the LuCI feed, so it no longer depends on `rpcd-mod-luci`. Routers with
-  LuCI have it already; without LuCI, run `apk add rpcd-mod-luci`. If it is
+- `rpcd-acl-aioubus` 0.3.1 is [submitted](https://github.com/openwrt/packages/pull/32083)
+  to the OpenWrt packages feed instead of the LuCI feed, so it no longer
+  depends on `rpcd-mod-luci`. Routers with LuCI have it already; without
+  LuCI, run `apk add rpcd-mod-luci`. If it is
   missing, `get_presence()` reports the router's own Wi-Fi clients only, as
   before. No library change.
 - When an account loses its permissions while the client is logged in (for

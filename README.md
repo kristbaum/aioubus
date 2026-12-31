@@ -791,7 +791,8 @@ aioubus 0.6.0, run it again**: that version's ACL let the account run
 also granted `uci get wireless` and `luci-rpc getWirelessDevices`, which
 both return the Wi-Fi keys. The package
 [`openwrt/rpcd-acl-aioubus`](openwrt/README.md) does the same with
-`apk add`, but it is not in an OpenWrt feed yet. It does not install
+`apk add`, but it is not in an OpenWrt feed yet
+([openwrt/packages#32083](https://github.com/openwrt/packages/pull/32083) is open). It does not install
 `rpcd-mod-luci`, which LuCI brings along: on a router without LuCI, also run
 `apk add rpcd-mod-luci uhttpd-mod-ubus`.
 

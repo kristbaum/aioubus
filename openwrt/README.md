@@ -6,7 +6,7 @@ login on an OpenWrt 25.12 router:
 | | `setup.sh` (copy-paste block) | `rpcd-acl-aioubus` (apk package) |
 |---|---|---|
 | How to install | paste the block into an SSH session, then `passwd hass` | `apk add rpcd-acl-aioubus`, then `passwd hass`; without LuCI also `apk add rpcd-mod-luci uhttpd-mod-ubus` |
-| Available | now | built from this folder; intended for the OpenWrt packages feed |
+| Available | now | built from this folder; [submitted](https://github.com/openwrt/packages/pull/32083) to the OpenWrt packages feed |
 | ACL kept across a plain sysupgrade | yes (listed in `/etc/sysupgrade.conf`) | no, like every package; the login and user are kept |
 | ACL kept across an attended sysupgrade | yes | yes, once the package is in a feed |
 
@@ -83,7 +83,8 @@ package in an OpenWrt rootfs container (`ROOTFS_IMAGE`) without LuCI and
 without the LuCI feed. The package contains only data files, so the result
 installs on every target.
 
-The feed doesn't have the package yet, so `owut` and LuCI's *Attended
+The feed doesn't have the package yet ([openwrt/packages#32083](https://github.com/openwrt/packages/pull/32083) is
+open), so `owut` and LuCI's *Attended
 Sysupgrade* refuse to upgrade a router where you installed it by hand ("missing
 to-version"). Run `apk del rpcd-acl-aioubus` first and install it again
 afterwards; the login and its password are kept.
