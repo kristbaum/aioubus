@@ -6,13 +6,14 @@ PKG_RELEASE:=1
 
 PKG_MAINTAINER:=Max Kristen <max@kristenonline.de>
 PKG_LICENSE:=GPL-3.0-or-later
+PKG_LICENSE_FILES:=
 
 include $(INCLUDE_DIR)/package.mk
 
 define Package/rpcd-acl-aioubus
   SECTION:=utils
   CATEGORY:=Utilities
-  TITLE:=Read-only rpcd ACL and login for aioubus (Home Assistant)
+  TITLE:=Read-only rpcd ACL and login for Home Assistant
   URL:=https://github.com/kristbaum/aioubus
   DEPENDS:=+rpcd +rpcd-mod-file +rpcd-mod-iwinfo +arp-scan
   USERID:=hass=10001:hass=10001
@@ -20,18 +21,11 @@ define Package/rpcd-acl-aioubus
 endef
 
 define Package/rpcd-acl-aioubus/description
-  Installs the rpcd ACL group "aioubus", which grants read-only access to
-  what aioubus and Home Assistant's OpenWrt (ubus) integration use for
-  presence detection, and nothing else. Creates the system user "hass"
-  (no shell, no password) and an rpcd login for it that checks the
-  password in /etc/shadow. Set the password with "passwd hass".
-  Pulls in arp-scan, so that every client on the LAN is detected, wired
-  ones and those on bridged access points included, not only this
-  device's own Wi-Fi clients. The group runs arp-scan only through a
-  wrapper that accepts the arguments aioubus uses.
-  Detecting LAN clients also needs rpcd-mod-luci (host hints, DHCP
-  leases, LAN devices). It is part of LuCI; without LuCI, install it
-  yourself. Without it, only this device's Wi-Fi clients are detected.
+  Read-only rpcd ACL and login for Home Assistant's OpenWrt (ubus)
+  integration, which detects the clients on the network. Creates the
+  system user "hass" without a password; set one with "passwd hass".
+  arp-scan runs only through a wrapper that checks its arguments.
+  Without rpcd-mod-luci, only the device's own Wi-Fi clients are detected.
 endef
 
 define Build/Compile
