@@ -1,0 +1,181 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// rpcd-mod-ucode plugin (experimental): ubus call lanclients list
+//
+// Lists the clients on the LAN right now: associated with one of the router's
+// own APs, or REACHABLE in the kernel's IPv4 or IPv6 neighbour table. Unless
+// called with { "probe": false }, it first makes the kernel probe (ARP, NDP)
+// the entries that are not REACHABLE, and the known DHCP addresses that have
+// no entry. It changes no configuration, only the state of those entries.
+//
+// Runs inside rpcd: never call an object rpcd itself provides from here
+// (uci, file, luci-rpc, iwinfo), and never wait except through uloop.
+'use strict';
+
+import * as rtnl from 'rtnl';
+import * as uloop from 'uloop';
+import { readfile } from 'fs';
+import { cursor } from 'uci';
+import { connect } from 'ubus';
+
+const C = rtnl.const;
+const AF_INET = 2;
+const SKIP = C.NUD_NOARP | C.NUD_PERMANENT;
+const UNRESOLVED = C.NUD_FAILED | C.NUD_INCOMPLETE;
+const UBUS_TIMEOUT_S = 2;	// these calls block rpcd
+// When to look for replies. Covers two of the kernel's three probes, 1 s apart.
+// Few looks, because reading a large table takes 40 ms on a slow router.
+const LOOK_AT_MS = [ 50, 200, 500, 1000, 1500 ];
+
+function words(v) { return type(v) == 'array' ? v : split(trim(v ?? ''), /[ \t]+/); }
+
+// L3 device -> logical interface, for interfaces that are up and not in the wan zone
+function lan_devices(ubus, uci) {
+	const wan = { loopback: true, wan: true, wan6: true }, devs = {};
+	uci.foreach('firewall', 'zone', z => {
+		if (z.name == 'wan')
+			for (let n in words(z.network)) wan[n] = true;
+	});
+	const ifaces = ubus.call('network.interface', 'dump')?.interface ?? [];
+	const wandev = {};
+	for (let i in ifaces) if (wan[i.interface] && i.l3_device) wandev[i.l3_device] = true;
+	for (let i in ifaces)
+		if (i.up && i.l3_device && !wan[i.interface] && !wandev[i.l3_device])
+			devs[i.l3_device] ??= { name: i.interface, subnets: i['ipv4-address'] ?? [] };
+	return devs;
+}
+
+function ip4num(ip) {
+	const b = iptoarr(ip);
+	return length(b) == 4 ? b[0] * 16777216 + b[1] * 65536 + b[2] * 256 + b[3] : null;
+}
+
+function device_for(devs, ip) {
+	const n = ip4num(ip);
+	if (n == null) return null;
+	for (let dev, d in devs)
+		for (let s in d.subnets) {
+			const size = 1 << (32 - s.mask);
+			if (s.mask <= 30 && n - n % size == ip4num(s.address) - ip4num(s.address) % size)
+				return dev;
+		}
+	return null;
+}
+
+function dhcp_data(ubus, uci) {
+	const hosts = {}, names = {}, by_ip = {};	// hosts: ip -> mac
+	uci.foreach('dhcp', 'domain', s => { if (s.ip && s.name) by_ip[s.ip] = s.name; });
+	uci.foreach('dhcp', 'host', s => {
+		for (let m in words(s.mac)) if (m) {
+			m = lc(m);
+			if (s.name) names[m] = s.name;
+			if (s.ip) hosts[s.ip] = m;
+		}
+	});
+	uci.foreach('dhcp', 'dnsmasq', s => {
+		for (let line in split(readfile(s.leasefile ?? '/tmp/dhcp.leases') ?? '', '\n')) {
+			const f = split(line, ' ');
+			if (length(f) < 4 || !match(f[1], /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) continue;
+			hosts[f[2]] = f[1];
+			if (f[3] != '*') names[f[1]] = f[3];
+		}
+	});
+	const v6 = ubus.call('dhcp', 'ipv6leases')?.device ?? {};
+	for (let dev, d in v6)
+		for (let l in d.leases) if (l.hostname)
+			for (let a in l['ipv6-addr']) by_ip[a.address] ??= l.hostname;
+	return { hosts, names, by_ip };
+}
+
+function wifi_clients(ubus) {
+	const res = {};
+	for (let obj in filter(ubus.list(), o => index(o, 'hostapd.') == 0)) {
+		const r = ubus.call(obj, 'get_clients');
+		if (r?.freq == null) continue;	// wired 802.1X
+		for (let mac, c in r.clients)
+			if (c.authorized) res[lc(mac)] ??= substr(obj, 8);
+	}
+	return res;
+}
+
+function neighbors(devs) {
+	return filter(rtnl.request(C.RTM_GETNEIGH, C.NLM_F_DUMP, {}) ?? [],
+		n => devs[n.dev] && n.lladdr && !(n.state & SKIP));
+}
+
+function list(req) {
+	const ubus = connect(null, UBUS_TIMEOUT_S), uci = cursor();
+	const devs = lan_devices(ubus, uci), dhcp = dhcp_data(ubus, uci), wifi = wifi_clients(ubus);
+	const own = {};
+	for (let l in rtnl.request(C.RTM_GETLINK, C.NLM_F_DUMP, {}) ?? []) if (l.address) own[l.address] = true;
+
+	const pending = {}, seen = {}, reachable = {};
+	const start = clock(true);
+
+	// Entries confirmed together also expire together, maybe during this call:
+	// one that was REACHABLE at any time during the call counts.
+	function look() {
+		const table = neighbors(devs);
+		for (let n in table)
+			if (n.state & C.NUD_REACHABLE) {
+				reachable[`${n.dev} ${n.dst}`] = n;
+				delete pending[n.lladdr];
+			}
+		return table;
+	}
+
+	function probe(mac, flags, msg) {
+		if (own[mac] || wifi[mac]) return;
+		pending[mac] = true;
+		rtnl.request(C.RTM_NEWNEIGH, flags, msg);
+	}
+	for (let n in look()) {
+		seen[n.dst] = true;
+		if (req.args.probe != false && !(n.state & (C.NUD_REACHABLE | UNRESOLVED)))
+			probe(n.lladdr, C.NLM_F_REPLACE,
+				{ family: n.family, dev: n.dev, dst: n.dst, lladdr: n.lladdr, state: C.NUD_PROBE });
+	}
+	if (req.args.probe != false)
+		for (let ip, mac in dhcp.hosts) {
+			const dev = seen[ip] ? null : device_for(devs, ip);
+			// Resolve it like traffic would: the lease's MAC may be outdated.
+			if (dev) probe(mac, C.NLM_F_CREATE,
+				{ family: AF_INET, dev, dst: ip, state: C.NUD_NONE, flags: C.NTF_USE });
+		}
+
+	function finish() {
+		const clients = {};
+		const get = mac => clients[mac] ??= { ipv4: [], ipv6: [] };
+		for (let mac, ap in wifi) { get(mac).wifi = ap; }
+		for (let k, n in reachable) {
+			if (own[n.lladdr] && !wifi[n.lladdr]) continue;
+			const c = get(n.lladdr);
+			c.device = n.dev; c.interface = devs[n.dev].name;
+			push(n.family == AF_INET ? c.ipv4 : c.ipv6, n.dst);
+		}
+		for (let mac, c in clients) {
+			c.hostname = dhcp.names[mac];
+			for (let ip in [...c.ipv4, ...c.ipv6]) c.hostname ??= dhcp.by_ip[ip];
+		}
+		req.reply({ clients });
+	}
+
+	function next_look() {
+		const now = clock(true);
+		const elapsed = (now[0] - start[0]) * 1000 + (now[1] - start[1]) / 1000000;
+		const at = filter(LOOK_AT_MS, t => t > elapsed)[0];
+		return length(pending) && at ? int(at - elapsed) + 1 : null;
+	}
+
+	let timer;
+	timer = uloop.timer(next_look() ?? 0, () => {
+		look();
+		const wait = next_look();
+		if (wait != null) return timer.set(wait);
+		// Without this, ucode on 25.12 never frees the timer and what it refers to.
+		timer.cancel();
+		finish();
+	});
+	return req.defer();
+}
+
+return { lanclients: { list: { args: { probe: true }, call: list } } };

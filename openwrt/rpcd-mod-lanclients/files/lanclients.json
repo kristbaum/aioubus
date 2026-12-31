@@ -1,0 +1,10 @@
+{
+	"lanclients": {
+		"description": "List the clients on the LAN",
+		"read": {
+			"ubus": {
+				"lanclients": [ "list" ]
+			}
+		}
+	}
+}

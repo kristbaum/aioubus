@@ -14,6 +14,8 @@ This project follows [Semantic Versioning](https://semver.org/).
   example after `apk del rpcd-acl-aioubus`), `get_presence()` logs in again
   once instead of once per rejected call.
 - `openwrt/README.md`: a package installed by hand blocks attended sysupgrades.
+- Experimental: `openwrt/rpcd-mod-lanclients`, an rpcd plugin that lists the
+  clients on the LAN with one ubus call. The library doesn't use it yet.
 
 ## 0.9.0 — 2026-12-30
 

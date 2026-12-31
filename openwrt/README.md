@@ -122,6 +122,12 @@ sed -i '/^hass:/d' /etc/passwd /etc/shadow /etc/group
 /etc/init.d/rpcd reload
 ```
 
+## Experimental: rpcd-mod-lanclients
+
+[`rpcd-mod-lanclients/`](rpcd-mod-lanclients/) is an rpcd plugin that lists the
+clients on the LAN with one read-only ubus call, without `arp-scan` or
+`rpcd-mod-luci`. aioubus doesn't use it yet; see its README.
+
 ## Files
 
 ```text
