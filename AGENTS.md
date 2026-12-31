@@ -74,6 +74,9 @@ into tests that run without it:
 - `lab.sh package` builds `rpcd-acl-aioubus` with `openwrt/build.sh`,
   installs it on the lab router and checks it. Run it after changing
   anything in `openwrt/`.
+- `lab.sh upgrade` runs a sysupgrade with the package and with the setup block
+  in VMs of its own (no sudo). Run it after changing what `openwrt/` installs
+  or keeps.
 - The lab creates its restricted account with `openwrt/setup.sh`, which the
   README quotes verbatim (`tests/test_openwrt_files.py` keeps the copies
   identical). If you change the ACL or the block, run `lab.sh accounts`.

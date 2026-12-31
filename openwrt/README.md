@@ -83,6 +83,11 @@ package in an OpenWrt rootfs container (`ROOTFS_IMAGE`) without LuCI and
 without the LuCI feed. The package contains only data files, so the result
 installs on every target.
 
+The feed doesn't have the package yet, so `owut` and LuCI's *Attended
+Sysupgrade* refuse to upgrade a router where you installed it by hand ("missing
+to-version"). Run `apk del rpcd-acl-aioubus` first and install it again
+afterwards; the login and its password are kept.
+
 Install a package you built yourself with:
 
 ```bash

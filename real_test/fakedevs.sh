@@ -390,6 +390,12 @@ lan_wake() {
 
 lan_is_asleep() { [[ -f "$STATE_DIR/$1.asleep" ]]; }
 
+# Drop the router's neighbour entries of a MAC. busybox `ip` has no `neigh del`.
+flush_neighbours_cmd() { # flush_neighbours_cmd <mac>
+  echo "ip neigh show dev br-lan | grep -i '$1' | cut -d' ' -f1 | \
+        while read -r a; do ip neigh flush to \"\$a\" dev br-lan >/dev/null || exit 1; done"
+}
+
 lan_down() {
   local name="$1" hard="$2"
   local ns="fd-$name" rec mac
@@ -405,11 +411,15 @@ lan_down() {
     ip netns del "$ns"     # takes the veth pair with it
   fi
 
+  local note=""
   if [[ "$hard" == 1 ]]; then
-    rssh "ip neigh show dev br-lan | grep -i '$mac' | awk '{print \$1}' | \
-          while read a; do ip neigh del \$a dev br-lan; done" 2>/dev/null
+    if rssh "$(flush_neighbours_cmd "$mac")"; then
+      note="  (neighbour flushed)"
+    else
+      note="  (could NOT flush its neighbour entry)"
+    fi
   fi
-  log "DOWN  lan  $name  $mac$([[ $hard == 1 ]] && echo '  (neighbour flushed)')"
+  log "DOWN  lan  $name  $mac$note"
 }
 
 lan_is_up() { grep -qw "fd-$1" < <(ip netns list) && ! lan_is_asleep "$1"; }
@@ -458,7 +468,7 @@ wifi_down() {
   local name="$1" hard="$2" radio mac
   radio="$(wifi_radio_of "$name")"; mac="$(field "$(record_of "$name")" 3)"
   local cmd="wifi down $radio; uci set wireless.$radio.disabled='1'; uci commit wireless"
-  [[ "$hard" == 1 ]] && cmd+="; ip neigh show dev br-lan | grep -i '$mac' | awk '{print \$1}' | while read a; do ip neigh del \$a dev br-lan; done"
+  [[ "$hard" == 1 ]] && cmd+="; $(flush_neighbours_cmd "$mac")"
   rssh "$cmd" || { log "$name: ssh failed"; return; }
   log "DOWN  wifi   $name  $mac  ($radio)"
 }

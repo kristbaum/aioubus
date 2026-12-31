@@ -20,6 +20,7 @@ command -v busybox || sudo apt install busybox-static      # usually already the
 ./real_test/lab.sh test    # fake devices up, then tests/test_live.py over HTTP and HTTPS
 ./real_test/lab.sh record  # same over HTTP, recorded for tests/test_lab_replay.py
 ./real_test/lab.sh package # all live tests with rpcd-acl-aioubus instead of the setup block
+./real_test/lab.sh upgrade # sysupgrade with the package and with the setup block (own VMs, no sudo)
 ./real_test/lab.sh stop    # or: reset (fresh disk next time), destroy (remove everything)
 ```
 
@@ -242,6 +243,17 @@ created, installs the package again, checks the `hass` user, the login, the
 ACL and the wrapper, and runs the same live tests as `lab.sh test`. The
 package stays installed until `lab.sh accounts` or `lab.sh up` brings the
 setup block back.
+
+**Test a firmware upgrade:** `./real_test/lab.sh upgrade [from]` boots two
+throwaway VMs with an older release (`UPGRADE_FROM`, 25.12.6 by default), sets
+one up with the package and one with the setup block, and runs `sysupgrade` to
+`OPENWRT_VERSION` with settings kept. It checks that the `hass` login, user and
+password survive, what `get_presence()` reports afterwards (`acl_denied`
+without the package, `arp` `not_installed` with the block), that no poll logs in
+again, and that repeating the setup makes everything work. It takes about two
+minutes, needs no sudo and doesn't touch the lab router or the fakes. The same
+upgrade on a real router (ath79, 2026-12-31) gave the same result.
+`PACKAGE_APK=<file>` skips the package build, as for `lab.sh package`.
 
 **Capture fixtures:** `./real_test/lab.sh capture` brings the fakes up and
 runs `scripts/capture_fixtures.py` against the lab, over uhttpd and then

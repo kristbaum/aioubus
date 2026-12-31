@@ -310,3 +310,40 @@ async def test_check_capabilities_denied_but_installed(client: UbusClient, route
 
     assert caps.inputs[PresenceInput.HOST_HINTS].reason is CapabilityReason.ACL_DENIED
     assert caps.sources[PresenceSource.ARP].reason is CapabilityReason.ACL_DENIED
+
+
+async def test_acl_lost_during_a_session_costs_one_relogin(
+    client: UbusClient, ubus: FakeUbus, router: Router
+) -> None:
+    # The ACL group disappears while the client is logged in (`apk del
+    # rpcd-acl-aioubus`): every call is rejected from then on, but the first
+    # re-login already reports that nothing is granted any more.
+    assert (await client.get_presence()).clients
+    granted = ubus.route
+    assert granted is not None
+
+    def revoked(request: Any) -> str:
+        if request["method"] == "list" or request["params"][1:3] == ["session", "login"]:
+            return granted(request)
+        return json.dumps(
+            {"jsonrpc": "2.0", "id": 1, "error": {"code": -32002, "message": "Access denied"}}
+        )
+
+    ubus.route = revoked
+    router.replies["session", "login"] = login_with_acls({})
+    ubus.requests.clear()
+
+    def logins() -> int:
+        return sum(
+            r.get("params", [None, None])[1:3] == ["session", "login"] for r in ubus.requests
+        )
+
+    presence = await client.get_presence()
+    assert logins() == 1
+    assert not presence.clients
+    assert all(s.reason is CapabilityReason.ACL_DENIED for s in presence.status.sources.values()), (
+        presence.status
+    )
+
+    await client.get_presence()
+    assert logins() == 1

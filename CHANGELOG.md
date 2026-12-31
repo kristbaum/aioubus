@@ -9,6 +9,10 @@ This project follows [Semantic Versioning](https://semver.org/).
   LuCI have it already; without LuCI, run `apk add rpcd-mod-luci`. If it is
   missing, `get_presence()` reports the router's own Wi-Fi clients only, as
   before. No library change.
+- When an account loses its permissions while the client is logged in (for
+  example after `apk del rpcd-acl-aioubus`), `get_presence()` logs in again
+  once instead of once per rejected call.
+- `openwrt/README.md`: a package installed by hand blocks attended sysupgrades.
 
 ## 0.9.0 — 2026-12-30
 

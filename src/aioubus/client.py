@@ -833,7 +833,7 @@ class UbusClient:
         """
         async with self._deadline("list_lan_interfaces"):
             devices = await self.get_network_devices()
-            wan_devices, wan_status = await Observation(self, Probe(self._acl)).wan()
+            wan_devices, wan_status = await Observation(self, Probe(self)).wan()
             return _presence.lan_interfaces(devices, wan_devices, wan_known=wan_status.usable)
 
     async def _observe(
@@ -848,7 +848,7 @@ class UbusClient:
             # Calls the ACL denies are skipped, so nothing else would ever
             # re-login; do it now and then to pick up a changed ACL.
             await self.renew_session()
-        run = Observation(self, Probe(self._acl, objects))
+        run = Observation(self, Probe(self, objects))
         presence = await run.presence(sources, scan=scan)
         if run.probe.denied_any:
             self._acl_denied_seen = True

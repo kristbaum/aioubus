@@ -12,7 +12,6 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from . import _presence
-from ._acl import SessionAcl
 from .const import DNSMASQ_LEASEFILE, HOSTAPD_PREFIX
 from .exceptions import (
     UbusArpScanUnavailableError,
@@ -86,14 +85,17 @@ def _status_for(err: UbusError, obj: str) -> SourceStatus:
 class Probe:
     """One get_presence()/check_capabilities() run: ACL checks and outcomes."""
 
-    def __init__(self, acl: SessionAcl | None, objects: frozenset[str] | None = None) -> None:
-        self._acl = acl
+    def __init__(self, client: UbusClient, objects: frozenset[str] | None = None) -> None:
+        self._client = client
         self._objects = objects
         self.denied_any = False
 
     def grants(self, obj: str, procedure: str) -> bool:
         """Whether the ACL grants ``obj.procedure``; a "no" is not a denial."""
-        return self._acl is None or self._acl.allows(obj, procedure)
+        # The current session's ACL, not the one the run started with: after a
+        # re-login during the run, the new session may grant less.
+        acl = self._client._acl  # noqa: SLF001
+        return acl is None or acl.allows(obj, procedure)
 
     def allows(self, obj: str, procedure: str) -> bool:
         if self.grants(obj, procedure):
@@ -111,6 +113,10 @@ class Probe:
         self, what: str, obj: str, procedure: str, fetch: Callable[[], Awaitable[T]]
     ) -> tuple[T | None, SourceStatus]:
         """Fetch an optional source; skip it if the ACL denies ``obj.procedure``."""
+        # Let a re-login in progress finish, so that the ACL checked is the one
+        # of the session the call will use. Otherwise a call the new session
+        # doesn't grant would be sent, rejected, and log in once more.
+        await self._client._ensure_token()  # noqa: SLF001
         if not self.allows(obj, procedure):
             _LOGGER.debug("%s skipped: %s.%s is not in the session's ACL", what, obj, procedure)
             return None, self.denied(obj)

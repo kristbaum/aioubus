@@ -9,6 +9,9 @@
 #   lab.sh package         build rpcd-acl-aioubus (openwrt/build.sh), replace the setup block on the
 #                          router with it, then run all live tests; `accounts` or `up` brings the block back
 #                          (PACKAGE_APK=<file> skips the build, e.g. for CI's artifact)
+#   lab.sh upgrade [from]  sysupgrade from an older release (default: UPGRADE_FROM in lab.env) to
+#                          OPENWRT_VERSION, once with the package and once with the setup block; checks what
+#                          is kept. Runs in two VMs of its own: no sudo, and the lab router isn't touched
 #   lab.sh record          run the live tests over HTTP and record them for test_lab_replay.py
 #   lab.sh capture         capture raw fixtures from the lab into .lab/captures/
 #   lab.sh fakes <cmd...>  run fakedevs.sh (as root) with the lab settings
@@ -413,15 +416,22 @@ EOF
   rssh cat /usr/libexec/aioubus-arp-scan | cmp - "$files/aioubus-arp-scan" || die "installed wrapper differs"
 }
 
+# Sets APK: PACKAGE_APK, or a fresh build.
+package_apk() {
+  local out="$LAB_DIR/package"
+  APK="${PACKAGE_APK:-}"
+  [[ -z "$APK" ]] || return 0
+  mkdir -p "$out"
+  log "building rpcd-acl-aioubus with openwrt/build.sh (log: $out/build.log)"
+  "$REPO/openwrt/build.sh" "$out" >"$out/build.log" 2>&1 || { tail -n 40 "$out/build.log"; die "build failed"; }
+  APK="$(ls -t "$out"/rpcd-acl-aioubus-*.apk | head -n 1)"
+}
+
 cmd_package() {
   vm_running || die "lab not running (lab.sh up)"
-  local out="$LAB_DIR/package" apk="${PACKAGE_APK:-}"
-  if [[ -z "$apk" ]]; then
-    mkdir -p "$out"
-    log "building rpcd-acl-aioubus with openwrt/build.sh (log: $out/build.log)"
-    "$REPO/openwrt/build.sh" "$out" >"$out/build.log" 2>&1 || { tail -n 40 "$out/build.log"; die "build failed"; }
-    apk="$(ls -t "$out"/rpcd-acl-aioubus-*.apk | head -n 1)"
-  fi
+  local apk
+  package_apk
+  apk="$APK"
   rssh 'cat > /tmp/rpcd-acl-aioubus.apk; apk update >/dev/null' < "$apk"
   rssh 'echo package > /etc/testlab-accounts' # `accounts` and `up` recreate the block
 
@@ -444,6 +454,146 @@ EOF
   install_package
   rssh "printf '%s\n%s\n' '$ACL_PASSWORD' '$ACL_PASSWORD' | passwd hass >/dev/null 2>&1; rm /tmp/rpcd-acl-aioubus.apk"
   cmd_test "$@"
+}
+
+# ---------------------------------------------------------------------------
+# upgrade: sysupgrade with settings kept, in throwaway VMs on QEMU user
+# networking (LAN and WAN), reachable only through ports on 127.0.0.1
+# ---------------------------------------------------------------------------
+upgrade_image() { # upgrade_image <version>: downloads the image once
+  local name="openwrt-$1-x86-64-generic-ext4-combined.img.gz"
+  local url="https://downloads.openwrt.org/releases/$1/targets/x86/64" dir="$LAB_DIR/upgrade"
+  [[ -f "$dir/$name" ]] && return
+  curl -fsSL --retry 3 -o "$dir/$name.part" "$url/$name" || return 1
+  local want have
+  want="$(curl -fsSL --retry 3 "$url/sha256sums" | sed -n "s/ \*$name\$//p")"
+  have="$(sha256sum "$dir/$name.part" | cut -d' ' -f1)"
+  [[ -n "$want" && "$want" == "$have" ]] || { echo "checksum mismatch: $name" >&2; return 1; }
+  mv "$dir/$name.part" "$dir/$name"
+}
+
+# Status of each source as `hass` sees it; fails if a poll logs in again.
+upgrade_status() { # upgrade_status <http port>
+  (cd "$REPO" && PORT="$1" ACL_PASSWORD="$ACL_PASSWORD" ACL_USER="$ACL_USER" uv run python - <<'EOF'
+import asyncio
+import os
+
+from aioubus import UbusClient
+
+
+async def main() -> None:
+    env = os.environ
+    async with UbusClient(
+        "127.0.0.1", env["ACL_USER"], env["ACL_PASSWORD"], port=int(env["PORT"])
+    ) as client:
+        await client.get_presence()
+        token = client._token
+        status = (await client.get_presence()).status
+        assert client._token == token, "logged in again"
+        print(*(f"{s.value}={st.reason.value}" for s, st in sorted(status.sources.items())))
+
+
+asyncio.run(main())
+EOF
+  )
+}
+
+upgrade_one() { # upgrade_one <package|block> <from> <ssh port>; runs in a subshell
+  local kind="$1" from="$2" port="$3" http=$(($3 + 1)) status
+  dir="$LAB_DIR/upgrade/$1" # not local: the EXIT trap needs it
+  local suffix="x86-64-generic-ext4-combined.img.gz"
+  fail() { echo "FAILED ($kind): $*"; exit 1; }
+  vssh() {
+    ssh -p "$port" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+        -o LogLevel=ERROR -o ConnectTimeout=3 -o BatchMode=yes root@127.0.0.1 "$@"
+  }
+  wait_release() { # wait until the VM runs release $1 and is online
+    local deadline=$((SECONDS + 120))
+    until vssh "grep -q \"^DISTRIB_RELEASE='$1'\" /etc/openwrt_release && ping -c1 -W2 downloads.openwrt.org" \
+        >/dev/null 2>&1; do
+      ((SECONDS < deadline)) || fail "no OpenWrt $1 after 120 s (serial log: $dir/serial.log)"
+      sleep 2
+    done
+  }
+  setup() {
+    if [[ "$kind" == package ]]; then
+      vssh 'cat > /tmp/p.apk && apk update >/dev/null && apk add --allow-untrusted /tmp/p.apk' < "$APK"
+    else
+      vssh sh -s < "$REPO/openwrt/setup.sh"
+    fi >"$dir/setup.log" 2>&1 || fail "setup failed: $(tail -n 5 "$dir/setup.log")"
+  }
+  expect_status() { # expect_status <when> <pattern>
+    status="$(upgrade_status "$http")" || fail "$1: aioubus failed"
+    echo "$1: $status"
+    [[ "$status" =~ $2 ]] || fail "$1: expected $2"
+  }
+  accounts() { vssh 'md5sum /etc/config/rpcd /etc/passwd /etc/shadow /etc/group'; }
+
+  mkdir -p "$dir"
+  # exit 2 = "trailing garbage ignored"
+  gunzip -c "$LAB_DIR/upgrade/openwrt-$from-$suffix" > "$dir/disk.img" 2>/dev/null || [[ -s "$dir/disk.img" ]]
+  local accel=(-enable-kvm -cpu host)
+  [[ -w /dev/kvm ]] || accel=()
+  trap 'kill "$(cat "$dir/qemu.pid")" 2>/dev/null; rm -f "$dir/disk.img" "$dir/qemu.pid"' EXIT
+  qemu-system-x86_64 "${accel[@]}" -m 512 -smp 2 \
+    -display none -daemonize -pidfile "$dir/qemu.pid" -serial "file:$dir/serial.log" \
+    -drive "file=$dir/disk.img,format=raw,if=virtio" \
+    -netdev "user,id=lan,net=192.168.1.0/24,host=192.168.1.2,hostfwd=tcp:127.0.0.1:$port-192.168.1.1:22,hostfwd=tcp:127.0.0.1:$http-192.168.1.1:80" \
+    -device virtio-net-pci,netdev=lan \
+    -netdev user,id=wan -device virtio-net-pci,netdev=wan || fail "QEMU did not start"
+
+  wait_release "$from"
+  setup
+  printf '%s\n%s\n' "$ACL_PASSWORD" "$ACL_PASSWORD" | vssh 'passwd hass' >/dev/null 2>&1
+  local usable='arp=(ok|no_targets) neighbor=ok'
+  expect_status "on $from" "$usable"
+  local before after
+  before="$(accounts)"
+
+  vssh 'cat > /tmp/fw.img.gz' < "$LAB_DIR/upgrade/openwrt-$OPENWRT_VERSION-$suffix"
+  vssh 'sysupgrade -T /tmp/fw.img.gz' >/dev/null 2>&1 || fail "sysupgrade rejects the image"
+  vssh 'sysupgrade /tmp/fw.img.gz' >/dev/null 2>&1 || true # the connection drops
+  wait_release "$OPENWRT_VERSION"
+
+  after="$(accounts)"
+  [[ "$before" == "$after" ]] || fail "login or user changed: $(diff <(echo "$before") <(echo "$after"))"
+  vssh '[ ! -e /usr/bin/arp-scan ]' || fail "arp-scan survived, so this checks nothing"
+  if [[ "$kind" == package ]]; then
+    # Like every package it is gone, its ACL and wrapper included.
+    vssh '[ ! -e /usr/share/rpcd/acl.d/aioubus.json ] && [ ! -e /usr/libexec/aioubus-arp-scan ]' \
+      || fail "package files survived"
+    expect_status "after sysupgrade" 'arp=acl_denied neighbor=acl_denied'
+  else
+    # Listed in sysupgrade.conf: only arp-scan is missing.
+    expect_status "after sysupgrade" 'arp=not_installed neighbor=ok'
+  fi
+
+  setup
+  [[ "$(accounts)" == "$before" ]] || fail "repeating the setup changed the login or user"
+  expect_status "set up again" "$usable"
+  echo "passed ($kind)"
+}
+
+cmd_upgrade() {
+  local from="${1:-$UPGRADE_FROM}" rc=0 pids=() kind pid
+  [[ "$from" != "$OPENWRT_VERSION" ]] || die "nothing to upgrade: both are $from"
+  mkdir -p "$LAB_DIR/upgrade"
+  package_apk
+  log "fetching the OpenWrt $from and $OPENWRT_VERSION images"
+  upgrade_image "$from" & pids+=($!)
+  upgrade_image "$OPENWRT_VERSION" & pids+=($!)
+  for pid in "${pids[@]}"; do wait "$pid" || die "image download failed"; done
+
+  log "sysupgrade $from -> $OPENWRT_VERSION in two VMs, with the package and with the setup block"
+  pids=()
+  (upgrade_one package "$from" "$UPGRADE_PORT") >"$LAB_DIR/upgrade/package.log" 2>&1 & pids+=($!)
+  (upgrade_one block "$from" "$((UPGRADE_PORT + 2))") >"$LAB_DIR/upgrade/block.log" 2>&1 & pids+=($!)
+  for pid in "${pids[@]}"; do wait "$pid" || rc=1; done
+  for kind in package block; do
+    log "$kind"
+    cat "$LAB_DIR/upgrade/$kind.log"
+  done
+  (( rc == 0 )) && log "upgrade checks passed" || die "upgrade checks failed"
 }
 
 cmd_record() {
@@ -586,6 +736,7 @@ case "$cmd" in
   accounts)  cmd_accounts ;;
   test)      cmd_test "$@" ;;
   package)   cmd_package "$@" ;;
+  upgrade)   cmd_upgrade "$@" ;;
   record)    cmd_record "$@" ;;
   capture)   cmd_capture ;;
   fakes)     fakedevs "$@" ;;
@@ -596,6 +747,6 @@ case "$cmd" in
   stop)      cmd_stop ;;
   reset)     cmd_reset ;;
   destroy)   cmd_destroy ;;
-  ""|-h|--help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//' ;;
+  ""|-h|--help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) die "unknown command: $cmd (see lab.sh --help)" ;;
 esac
